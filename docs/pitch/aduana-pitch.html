@@ -488,6 +488,7 @@ body{font-family:var(--font-main);color:var(--bone);-webkit-font-smoothing:antia
 .rp-top .rp-tag{display:none}.rp-top .rp-right{gap:10px}
 
 .fx-cap{text-align:center;font:600 clamp(1.1rem,1.5vw,1.6rem) var(--font-main);color:var(--mustard);min-height:1.6em;margin-top:6px}
+@media (max-height:800px){.fx-cap{margin-top:0;font-size:1.05rem}}
 </style>
 </head>
 <body>
@@ -890,7 +891,7 @@ let tok=0, scale=1, lastStage=0, auto=false;
 function fit(){
   const sc=slide.querySelector('.scene.flow'); if(!sc) return;
   const availW=pw.parentElement.clientWidth-chat.offsetWidth-26;
-  const availH=Math.max(380,innerHeight-250);
+  const availH=Math.max(380,innerHeight-(innerHeight<800?330:290));
   scale=Math.min(availW/1000,availH/640);
   const H=640*scale;
   slide.style.setProperty('--fh',H+'px');
