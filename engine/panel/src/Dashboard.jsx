@@ -45,7 +45,7 @@ function Header({ view, setView, paused, setPaused, user, overview, onLogout, on
   return (
     <header className="flex flex-wrap items-center gap-x-7 gap-y-3 border-b-2 border-ink px-6 py-4 lg:px-12">
       <div className="flex items-baseline gap-2.5">
-        <span className="text-2xl font-extrabold tracking-tight">Aduana</span><span className="text-[15px] text-n-700">para agentes</span>
+        <span className="text-2xl font-extrabold tracking-tight">Centinela</span><span className="text-[15px] text-n-700">para agentes</span>
         <span className={`ml-2 px-2 py-0.5 text-xs font-semibold ${allSim ? "bg-warn-tint text-warn-ink" : "bg-ok-tint text-ok-ink"}`}>{allSim ? "Simulado" : "APIs reales"} · {cat.pack}</span>
       </div>
       <nav className="flex gap-1">{tab("auditoria", "Auditoría")}{tab("agentes", "Agentes registrados")}</nav>
@@ -130,7 +130,7 @@ function BlackBoxChip({ integrity }) {
   const evidence = async () => {
     const ev = await api("/v1/admin/evidence");
     const url = URL.createObjectURL(new Blob([JSON.stringify(ev, null, 2)], { type: "application/json" }));
-    Object.assign(document.createElement("a"), { href: url, download: `evidencia-aduana-${Date.now()}.json` }).click();
+    Object.assign(document.createElement("a"), { href: url, download: `evidencia-centinela-${Date.now()}.json` }).click();
     URL.revokeObjectURL(url);
   };
   const box = useOutside(open, setOpen);

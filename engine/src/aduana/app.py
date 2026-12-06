@@ -58,7 +58,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         async with manager.run():
             yield
 
-    app = FastAPI(title="Aduana para Agentes", version="0.1.0", lifespan=lifespan)
+    app = FastAPI(title="Centinela para agentes", version="0.1.0", lifespan=lifespan)
     app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:5173", "http://localhost:3000"],
                        allow_methods=["*"], allow_headers=["*"])
     app.add_middleware(BodyLimit)
@@ -280,7 +280,7 @@ def main() -> None:
     import uvicorn
     app = create_app()
     s = app.state.aduana.s
-    print(f"\n  Aduana lista en http://127.0.0.1:8000  (MCP: /mcp)\n  Credencial de servicio (scripts/CI, header X-Admin-Token) {'(generada)' if app.state.token_generated else '(de .env)'}: {app.state.service_token}\n"
+    print(f"\n  Centinela lista en http://127.0.0.1:8000  (MCP: /mcp)\n  Credencial de servicio (scripts/CI, header X-Admin-Token) {'(generada)' if app.state.token_generated else '(de .env)'}: {app.state.service_token}\n"
           "  Panel: inicio de sesion con correo + codigo TOTP (policies/users.yaml).\n")
     uvicorn.run(app, host="127.0.0.1", port=8000)
 

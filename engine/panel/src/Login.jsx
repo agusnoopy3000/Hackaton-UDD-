@@ -7,7 +7,7 @@ function Shell({ children, wide }) {
     <div className="grid min-h-screen place-items-center bg-bg p-6">
       <div className={`w-full ${wide ? "max-w-3xl" : "max-w-md"}`}>
         <div className="mb-8 flex items-baseline gap-2.5">
-          <span className="text-[28px] font-extrabold tracking-tight">Aduana</span>
+          <span className="text-[28px] font-extrabold tracking-tight">Centinela</span>
           <span className="text-base text-n-700">para agentes</span>
         </div>
         <div className="border-t-2 border-ink bg-card p-8 shadow-[0_12px_32px_rgba(45,43,43,.12)]">{children}</div>

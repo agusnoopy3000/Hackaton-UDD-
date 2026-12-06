@@ -30,7 +30,7 @@ ROLES = {"viewer": 1, "approver": 2, "admin": 3}
 SESSION_TTL_S = 8 * 3600
 INVITE_TTL_S = 15 * 60
 MAX_FAILS, MAX_FAILS_IP, FAIL_WINDOW_S = 5, 30, 15 * 60
-ISSUER = "Aduana para Agentes"
+ISSUER = "Centinela para agentes"
 
 
 @dataclass
@@ -132,7 +132,7 @@ class Auth:
         self.store._q("INSERT INTO invitaciones (token_hash,email,expira) VALUES (?,?,?)",
                       (_h(token), email, time.time() + INVITE_TTL_S))
         link = f"{base_url}/?enroll={token}"
-        Mailer(self).send(email, "Activa tu acceso a Aduana para Agentes",
+        Mailer(self).send(email, "Activa tu acceso a Centinela para agentes",
                           f"Abre este enlace para vincular tu app de autenticacion (valido 15 min):\n{link}")
 
     def _invite(self, token: str) -> dict[str, Any]:

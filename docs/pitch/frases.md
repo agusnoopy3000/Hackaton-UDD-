@@ -22,9 +22,13 @@ El detector de órdenes ocultas y de secretos es por patrones: por eso hay varia
 - Cierre: «Los agentes actúan. Nosotros decidimos hasta dónde.» + ADUANA + CONTROL (sin tarjetas de cifras).
 - Casos de gobernanza: sueldo de un jefe en un resumen · orden escondida que copia la base de clientes · borrar o filtrar sin rastro.
 
-## Ideas tomadas de los videos de referencia (rehechas con marca Aduana)
+## Ideas tomadas de los videos de referencia (rehechas con marca Centinela)
 - «Permite · Pide firma humana · Bloquea» y «sin regla, se bloquea» (slide La idea).
 - «Una persona delega; el agente actúa solo dentro de ese permiso.»
 - «La información debe ser gobernable.» (bajo las cifras de Por qué ahora).
 - Paso 7 de la simulación: recibo de decisión firmado, verificable por un tercero.
 - No se usa nada de la marca Praetore (nombre, logo, correo, web, GitHub).
+
+## Marca (v4)
+- Producto: **Centinela** (motor interno: Guardia). Logo: escudo con ojo y barrera.
+- Slide 5: flujo interactivo con réplica del panel (login → código → consulta → orden oculta → firma → caja negra).

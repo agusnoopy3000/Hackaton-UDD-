@@ -29,7 +29,7 @@ FIRST_TOKEN=$(grep -m1 'token:' "$AGENTS" | sed 's/.*token: *//')
 
 cat <<EOF
 
-  ======================  ADUANA PARA AGENTES · DEMO  ======================
+  ======================  CENTINELA PARA AGENTES · DEMO  ======================
   Modo conectores : $MODE
   Perfil de cliente: ${ADUANA_PACK:-banca (Croma + web + pagos)}
   Panel           : http://127.0.0.1:5173   (login: correo + codigo de Google Authenticator)
