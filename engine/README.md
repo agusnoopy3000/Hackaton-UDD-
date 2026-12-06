@@ -10,7 +10,7 @@ Gateway **MCP** + firewall por acción + bóveda + caché/presupuesto + caja neg
 ```bash
 cd engine
 uv sync
-uv run pytest                      # 10 pruebas: las 3 jugadas + seguridad
+uv run pytest                      # 31 pruebas: las 3 jugadas + endurecimiento
 uv run python scripts/demo_events.py   # respaldo de la demo sin IA
 ADUANA_OFFLINE=1 uv run aduana     # servidor en http://127.0.0.1:8000
 ```
@@ -36,8 +36,17 @@ Cada agente **solo ve** las tools que su política le permite. Más: `aduana_who
 Prueba por script: `uv run python scripts/mcp_smoke.py http://127.0.0.1:8000/mcp aduana_fintech_01`.
 
 ## Pipeline (`src/aduana/core.py`)
-token → revocado? → **default-deny** → límite por argumento → **Canopy** (`policies/canopy.yaml`) →
-aprobación humana (pausa real) → **caché**/presupuesto → conector (llave de la bóveda) → **filtro anti-injection** → caja negra.
+token → revocado? → **default-deny** → esquema JSON estricto → límites/dominios → secretos e injection en argumentos →
+**Canopy** (`policies/canopy.yaml`) → aprobación humana (pausa real, reclamo atómico) → **caché por agente**/presupuesto (reserva atómica) →
+conector (llave de la bóveda) → filtro anti-injection + DLP + tope de tamaño → caja negra (decisión **y** resultado).
+
+## Seguridad: decisiones que conviene conocer
+- **Admin siempre con token.** `/v1/admin/*` aprueba pagos y revoca agentes: exige `X-Admin-Token`. Si no defines `ADUANA_ADMIN_TOKEN`, se genera uno y se imprime al arrancar. El token de un agente no sirve como admin.
+- **Canopy no ve el texto libre.** Su "código civil" (Title VIII) bloquea cualquier consulta que mencione `ransomware`, `brute force` o `ddos`, incluso búsquedas legítimas de jurisprudencia, y no es configurable. Canopy recibe `query_sha256` y largo; el texto lo revisa nuestro filtro anti-injection y el DLP.
+- **No se paga dos veces.** Aprobar es un compare-and-set en SQLite; el presupuesto se reserva antes de llamar al conector.
+- **Límites a prueba de trampas.** NaN, Infinity, negativos, campos ausentes o extra y tipos incorrectos se bloquean antes de Canopy.
+- **Lista blanca de dominios** por agente para `web.fetch_page` (evita exfiltrar datos por la URL).
+- Limitaciones honestas: la caja negra detecta manipulación pero no impide que alguien con acceso al archivo reescriba toda la cadena; el filtro anti-injection y el DLP son heurísticos.
 
 ## Qué hay dónde
 | Módulo | Rol |

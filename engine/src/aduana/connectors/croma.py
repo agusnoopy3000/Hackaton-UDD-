@@ -18,9 +18,9 @@ from .base import ToolSpec
 _Q = {"type": "object", "properties": {"query": {"type": "string"}, "year": {"type": "number"}}}
 
 TOOLS = [
-    ToolSpec("croma.cmf_sanctions_search", "Busca resoluciones de sancion de la CMF (Chile).", _Q, cost=10, ttl=86400),
-    ToolSpec("croma.leychile_norms_search", "Busca leyes y normas vigentes en Ley Chile.", _Q, cost=10, ttl=86400),
-    ToolSpec("croma.pjud_supreme_court_rulings_search", "Busca sentencias de la Corte Suprema.", _Q, cost=10, ttl=86400),
+    ToolSpec("croma.cmf_sanctions_search", "Busca resoluciones de sancion de la CMF (Chile).", _Q, cost=10, ttl=86400, free_text=("query",)),
+    ToolSpec("croma.leychile_norms_search", "Busca leyes y normas vigentes en Ley Chile.", _Q, cost=10, ttl=86400, free_text=("query",)),
+    ToolSpec("croma.pjud_supreme_court_rulings_search", "Busca sentencias de la Corte Suprema.", _Q, cost=10, ttl=86400, free_text=("query",)),
 ]
 
 _MOCK = {

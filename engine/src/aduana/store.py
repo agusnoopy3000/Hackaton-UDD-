@@ -41,6 +41,13 @@ class Store:
             self._db.commit()
             return cur.fetchall()
 
+    def _exec(self, sql: str, params: tuple = ()) -> int:
+        """Ejecuta y devuelve filas afectadas (para operaciones atomicas tipo compare-and-set)."""
+        with self._lock:
+            cur = self._db.execute(sql, params)
+            self._db.commit()
+            return cur.rowcount
+
     # --- eventos ---
     def add_event(self, e: TraceEvent) -> None:
         self._q(
@@ -82,6 +89,13 @@ class Store:
     def add_spent(self, agent: str, n: int) -> None:
         self._q("UPDATE presupuesto SET gastados=gastados+? WHERE agente=?", (n, agent))
 
+    def reserve(self, agent: str, n: int) -> bool:
+        """Reserva creditos de forma atomica: falla si superaria el tope (evita carreras)."""
+        return self._exec("UPDATE presupuesto SET gastados=gastados+? WHERE agente=? AND gastados+?<=tope", (n, agent, n)) == 1
+
+    def release(self, agent: str, n: int) -> None:
+        self._q("UPDATE presupuesto SET gastados=MAX(0,gastados-?) WHERE agente=?", (n, agent))
+
     def add_saved(self, agent: str, n: int) -> None:
         self._q("UPDATE presupuesto SET ahorrados=ahorrados+? WHERE agente=?", (n, agent))
 
@@ -115,6 +129,10 @@ class Store:
                        (estado,) if estado else ())
         return [self.approval(r["id"]) for r in rows]  # type: ignore[misc]
 
+    def claim_approval(self, id: str) -> bool:
+        """Compare-and-set: solo UNA peticion puede pasar de 'pendiente' a 'ejecutando'."""
+        return self._exec("UPDATE aprobaciones SET estado='ejecutando' WHERE id=? AND estado='pendiente'", (id,)) == 1
+
     def resolve_approval(self, id: str, estado: str, aprobador: str, resuelta: str, resultado: dict | None) -> None:
-        self._q("UPDATE aprobaciones SET estado=?, aprobador=?, resuelta=?, resultado=? WHERE id=? AND estado='pendiente'",
+        self._q("UPDATE aprobaciones SET estado=?, aprobador=?, resuelta=?, resultado=? WHERE id=? AND estado IN ('pendiente','ejecutando')",
                 (estado, aprobador, resuelta, json.dumps(resultado, ensure_ascii=False) if resultado else None, id))

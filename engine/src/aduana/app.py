@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import hmac
 import json
 
 from fastapi import Depends, FastAPI, Header, HTTPException
@@ -38,8 +39,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return agent
 
     def admin(x_admin_token: str | None = Header(default=None)):
-        if aduana.s.admin_token and x_admin_token != aduana.s.admin_token:
-            raise HTTPException(401, "Admin token requerido")
+        if not x_admin_token or not hmac.compare_digest(x_admin_token, aduana.s.admin_token):
+            raise HTTPException(401, "Admin token requerido (header X-Admin-Token)")
 
     @app.get("/health")
     def health():
@@ -109,7 +110,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
 def main() -> None:
     import uvicorn
-    uvicorn.run(create_app(), host="127.0.0.1", port=8000)
+    app = create_app()
+    s = app.state.aduana.s
+    print(f"\n  Aduana lista en http://127.0.0.1:8000  (MCP: /mcp)\n  Admin token {'(generado)' if s.admin_token_generated else '(de .env)'}: {s.admin_token}\n"
+          "  Panel/API admin: header X-Admin-Token. Define ADUANA_ADMIN_TOKEN en engine/.env para fijarlo.\n")
+    uvicorn.run(app, host="127.0.0.1", port=8000)
 
 
 if __name__ == "__main__":

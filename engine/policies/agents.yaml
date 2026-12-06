@@ -9,7 +9,9 @@ agents:
     allow:
       - croma.cmf_sanctions_search
       - croma.leychile_norms_search
-      - web.fetch_page
+      - tool: web.fetch_page
+        # Lista blanca de dominios: evita usar la URL como canal de exfiltracion.
+        domains: [demo.local, github.io, githubusercontent.com, cmfchile.cl, bcentral.cl, leychile.cl]
       - tool: payments.approve_credit_line
         max: { field: monto_uf, value: 5000 }
 
