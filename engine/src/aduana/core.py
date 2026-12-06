@@ -6,7 +6,10 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
+import hmac
 import json
+import os
+import secrets
 import math
 import threading
 import uuid
@@ -16,6 +19,7 @@ from urllib.parse import urlparse
 
 from canopy import authorize_action, constitution_hash, generate_avid
 from canopy.audit import HashChainAuditLog
+from canopy.audit import _GENESIS_HASH, _canonical_json, _sha256_hex  # noqa: PLC2701 - verificacion con punto de quiebre
 from jsonschema import Draft7Validator
 
 from . import dlp, injection_filter
@@ -302,16 +306,90 @@ class Aduana:
     def events_last(self) -> dict[str, Any]:
         return self.store.events(limit=100000)[-1]
 
+    def chain_report(self) -> dict[str, Any]:
+        """Misma verificacion que Canopy, pero indicando DONDE se rompe la cadena (para el panel)."""
+        prev, first, n = "", True, 0
+        for n, e in enumerate(self.audit.iter_entries(), 1):
+            if first and str(e.get("prev_hash", "")) == _GENESIS_HASH:
+                prev = _GENESIS_HASH
+            base = {k: v for k, v in e.items() if k != "entry_hash"}
+            expected = _sha256_hex(prev.encode("utf-8") + _canonical_json(base))
+            if str(e.get("prev_hash", "")) != prev or str(e.get("entry_hash", "")) != expected:
+                return {"valid": False, "entries": n, "broken_at": n, "head": prev,
+                        "reason": f"El registro #{n} no coincide con su hash: fue alterado."}
+            prev, first = expected, False
+        return {"valid": True, "entries": n, "broken_at": None, "head": prev, "reason": "Cadena integra."}
+
     def integrity(self) -> dict[str, Any]:
-        ok = self.audit.verify_integrity()
-        return {"valid": bool(ok), "entries": sum(1 for _ in self.audit.iter_entries()), "checked_at": now_iso()}
+        rep = self.chain_report()
+        # Doble control con la verificacion oficial de Canopy.
+        rep["valid"] = bool(rep["valid"] and self.audit.verify_integrity())
+        return {**rep, "checked_at": now_iso()}
+
+    # ---------- solo demo ----------
+    def reset_demo(self) -> dict[str, Any]:
+        """Deja la demo como nueva. NO devuelve creditos reales de Croma."""
+        with self._canopy_lock:
+            self.store.reset_all()
+            for a in self.registry.agents.values():
+                self.store.ensure_budget(a.id, a.budget)
+            self.s.audit_log.write_text("", encoding="utf-8")
+            self._tampered = None
+            self.waiters = ApprovalWaiters()
+        return {"reset": True}
+
+    def tamper(self) -> dict[str, Any]:
+        """Altera UN registro del log (para mostrar que la verificacion lo detecta)."""
+        with self._canopy_lock:
+            lines = self.s.audit_log.read_text(encoding="utf-8").splitlines()
+            if len(lines) < 2:
+                raise ValueError("Hay muy pocos registros para alterar: ejecuta alguna accion primero.")
+            idx = len(lines) // 2
+            self._tampered = (idx, lines[idx])
+            row = json.loads(lines[idx])
+            row["reason"] = f"{row.get('reason', '')} [ALTERADO]"
+            lines[idx] = json.dumps(row, ensure_ascii=False)
+            self.s.audit_log.write_text("\n".join(lines) + "\n", encoding="utf-8")
+        return {"tampered_entry": idx + 1}
+
+    def restore(self) -> dict[str, Any]:
+        with self._canopy_lock:
+            if not getattr(self, "_tampered", None):
+                return {"restored": False}
+            idx, original = self._tampered
+            lines = self.s.audit_log.read_text(encoding="utf-8").splitlines()
+            lines[idx] = original
+            self.s.audit_log.write_text("\n".join(lines) + "\n", encoding="utf-8")
+            self._tampered = None
+        return {"restored": True}
+
+    def evidence(self) -> dict[str, Any]:
+        """Paquete para el regulador: cadena + eventos + firma HMAC (verificable por quien tenga el secreto)."""
+        body = {"generated_at": now_iso(), "integrity": self.integrity(), "overview": self.overview(),
+                "audit_entries": list(self.audit.iter_entries()), "events": self.store.events(limit=100000)}
+        raw = json.dumps(body, sort_keys=True, ensure_ascii=False, default=str)
+        return {**body, "signature": {"algorithm": "HMAC-SHA256", "sha256": hashlib.sha256(raw.encode()).hexdigest(),
+                                      "hmac": hmac.new(self._signing_key(), raw.encode(), hashlib.sha256).hexdigest()}}
+
+    def _signing_key(self) -> bytes:
+        if not hasattr(self, "_sign_key"):
+            self._sign_key = (os.getenv("ADUANA_SIGNING_SECRET") or secrets.token_hex(32)).encode()
+        return self._sign_key
 
     def overview(self) -> dict[str, Any]:
         agents = []
         for a in self.registry.agents.values():
-            agents.append({"id": a.id, "name": a.name, "revoked": self.store.is_revoked(a.id), **self.store.budget(a.id)})
+            agents.append({"id": a.id, "name": a.name, "revoked": self.store.is_revoked(a.id),
+                           "tools": sorted(a.allow), **self.store.budget(a.id)})
         evs = self.store.events(limit=100000)
+        from .connectors.croma import load_lock
+        try:
+            croma_total = load_lock().get("total_tools_in_croma")
+        except FileNotFoundError:
+            croma_total = None
+        exposed = sorted({t for a in self.registry.agents.values() for t in a.allow if t.startswith("croma.")})
         return {"agents": agents, "integrity": self.integrity(),
+                "catalog": {"croma_total": croma_total, "croma_exposed": len(exposed), "offline": self.s.offline},
                 "totals": {"eventos": len(evs), "allow": sum(e["decision"] == "allow" for e in evs),
                            "ask": sum(e["decision"] == "ask" for e in evs), "block": sum(e["decision"] == "block" for e in evs),
                            "creditos_gastados": sum(a["gastados"] for a in agents), "creditos_ahorrados": sum(a["ahorrados"] for a in agents)}}

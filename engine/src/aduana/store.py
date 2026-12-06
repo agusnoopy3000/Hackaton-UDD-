@@ -48,6 +48,11 @@ class Store:
             self._db.commit()
             return cur.rowcount
 
+    def reset_all(self) -> None:
+        for t in ("eventos", "cache", "aprobaciones", "revocados"):
+            self._q(f"DELETE FROM {t}")
+        self._q("UPDATE presupuesto SET gastados=0, ahorrados=0")
+
     # --- eventos ---
     def add_event(self, e: TraceEvent) -> None:
         self._q(

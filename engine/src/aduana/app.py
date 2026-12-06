@@ -99,9 +99,26 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.get("/v1/admin/evidence", dependencies=[Depends(admin)])
     def evidence():
-        entries = list(aduana.audit.iter_entries())
-        return {"integrity": aduana.integrity(), "overview": aduana.overview(),
-                "audit_entries": [e.__dict__ if hasattr(e, "__dict__") else e for e in entries]}
+        return aduana.evidence()
+
+    def demo_only():
+        if not aduana.s.demo:
+            raise HTTPException(403, "Solo disponible con ADUANA_DEMO=1")
+
+    @app.post("/v1/admin/demo/reset", dependencies=[Depends(admin), Depends(demo_only)])
+    def demo_reset():
+        return aduana.reset_demo()
+
+    @app.post("/v1/admin/demo/tamper", dependencies=[Depends(admin), Depends(demo_only)])
+    def demo_tamper():
+        try:
+            return aduana.tamper()
+        except ValueError as exc:
+            raise HTTPException(409, str(exc))
+
+    @app.post("/v1/admin/demo/restore", dependencies=[Depends(admin), Depends(demo_only)])
+    def demo_restore():
+        return aduana.restore()
 
     return app
 

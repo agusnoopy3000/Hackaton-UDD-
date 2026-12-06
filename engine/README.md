@@ -10,13 +10,28 @@ Gateway **MCP** + firewall por acción + bóveda + caché/presupuesto + caja neg
 ```bash
 cd engine
 uv sync
-uv run pytest                      # 31 pruebas: las 3 jugadas + endurecimiento
+uv run pytest                      # 47 pruebas: las 3 jugadas, endurecimiento, catalogo y API del panel
 uv run python scripts/demo_events.py   # respaldo de la demo sin IA
 ADUANA_OFFLINE=1 uv run aduana     # servidor en http://127.0.0.1:8000
 ```
 
 Sin `CROMA_API_KEY` el motor usa conectores **simulados**. Con llaves reales (`.env.example`) llama a Croma/Firecrawl,
 **pero esa ruta aún no está probada contra las APIs reales**: imprime una respuesta real antes de parsear.
+
+## Demo completa (motor + panel) con un comando
+```bash
+scripts/demo_up.sh --offline     # conectores simulados, no gasta creditos
+scripts/demo_up.sh               # con CROMA_API_KEY de engine/.env: Croma REAL (gasta creditos)
+```
+Imprime la URL del panel (con el token de admin) y el comando para conectar Claude Code. En otra terminal,
+`uv run python scripts/mcp_demo_agent.py` ejecuta las 3 jugadas por el MCP real (respaldo sin IA). La jugada amarilla
+queda **pausada** hasta que alguien aprueba en el panel. Botones de demo: *Reiniciar demo*, *Simular adulteración* y *Restaurar*
+(solo con `ADUANA_DEMO=1`, que activa el script).
+
+**Catálogo de Croma:** Croma ofrece ~490 tools; la aduana congela la definición real de 7 en `catalog/croma.lock.json`
+(`uv run python scripts/sync_croma_catalog.py`; `--check` no gasta créditos) y bloquea si Croma cambia alguna.
+**Créditos:** Croma no informa créditos por la API; el costo por tool es una **estimación** (10 por búsqueda, 1 por lectura).
+Contrasta con el dashboard de Croma antes de citar cifras.
 
 ## Conectar un agente por MCP
 
