@@ -6,20 +6,27 @@ Todo se corre desde `engine/`. Con `--offline` no se gastan créditos de Croma.
 1. `uv sync --all-groups` y `cd panel && npm install && cd ..`
 2. `cp .env.example .env` y pega `CROMA_API_KEY` (el archivo está en .gitignore; nunca lo subas).
 3. `scripts/demo_up.sh --offline` para ensayar; `scripts/demo_up.sh` para Croma real (~1 crédito por llamada: 3 llamadas = 3 créditos).
-4. El script imprime la URL del panel con el token de admin y el comando para conectar Claude Code:
+4. El script imprime la URL del panel y el comando para conectar Claude Code. **El panel ya no usa token en la URL: inicias sesión con correo + código de Google Authenticator.**
    `claude mcp add --transport http aduana http://127.0.0.1:8000/mcp --header "Authorization: Bearer aduana_fintech_01"`
 5. Pantalla partida: Claude Code a la izquierda, panel a la derecha.
+
+### Login del panel (una sola vez por persona)
+1. Abre `http://127.0.0.1:5173` y escribe `jefe.compliance@demo.cl` (los correos autorizados están en `engine/policies/users.yaml`; cámbialos por los reales de tu equipo).
+2. Aparece el enlace de alta en la "Bandeja de desarrollo" de la misma pantalla. Ábrelo.
+3. Escanea el QR con **Google Authenticator** (gratis; también sirve Microsoft Authenticator, Authy o 1Password), guarda los códigos de respaldo y escribe los 6 dígitos.
+4. Desde ahí: correo + 6 dígitos (~8 s). **Aprobar un pago pide un código fresco** (espera al siguiente código si acabas de entrar).
+5. Si falla el celular durante la demo: "Entrar con credencial de servicio" (el valor que imprime `demo_up.sh`).
 
 ## 2. Primeras pruebas (en orden, con resultado esperado)
 | # | Comando | Esperado |
 |---|---|---|
-| 1 | `uv run pytest -q` | 60 passed |
+| 1 | `uv run pytest -q` | 68 passed |
 | 2 | `curl localhost:8000/health` | `{"ok":true,...}` |
 | 3 | `uv run python scripts/mcp_smoke.py` | cada agente ve solo sus tools |
 | 4 | `uv run python scripts/mcp_demo_agent.py` | verde (caché), rojo (trampa), 9.500 UF bloqueado, 1.500 UF **pausado** |
-| 5 | En el panel: Aprobar la tarjeta amarilla | el script continúa y devuelve el folio |
-| 6 | Panel: Simular adulteración, luego Restaurar | caja negra pasa a ✗ (con el registro #N) y vuelve a ✓ |
-| 7 | Panel: Reiniciar demo | contadores y caja negra en cero |
+| 5 | En el panel: *Revisar y decidir* → código de tu app → Aprobar | el script continúa y devuelve el folio; el aprobador queda con tu nombre en la cadena |
+| 6 | Panel: Modo demo → Simular adulteración, luego Restaurar registro | caja negra pasa a ✗ (con el registro #N) y vuelve a ✓ |
+| 7 | Panel: Modo demo → Reiniciar demo | contadores y caja negra en cero |
 | 8 | Dashboard de Croma | el saldo bajó solo por las llamadas reales |
 
 ## 3. Guion de la presentación (90 s)

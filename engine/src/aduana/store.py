@@ -24,6 +24,10 @@ CREATE TABLE IF NOT EXISTS aprobaciones (
   id TEXT PRIMARY KEY, agente TEXT, herramienta TEXT, args TEXT, trace_id TEXT, authorization_id TEXT,
   estado TEXT, aprobador TEXT, creada TEXT, resuelta TEXT, resultado TEXT, action_digest TEXT);
 CREATE TABLE IF NOT EXISTS revocados (agente TEXT PRIMARY KEY);
+CREATE TABLE IF NOT EXISTS usuarios (email TEXT PRIMARY KEY, totp_secret TEXT, enrolled INTEGER DEFAULT 0,
+  last_login_step INTEGER DEFAULT 0, last_stepup_step INTEGER DEFAULT 0, backup TEXT);
+CREATE TABLE IF NOT EXISTS sesiones (sid_hash TEXT PRIMARY KEY, email TEXT, expira REAL);
+CREATE TABLE IF NOT EXISTS invitaciones (token_hash TEXT PRIMARY KEY, email TEXT, expira REAL);
 """
 
 

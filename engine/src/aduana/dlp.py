@@ -36,24 +36,36 @@ def normalize(text: str) -> str:
     return _INVISIBLE.sub("", unicodedata.normalize("NFKC", text))
 
 
+_BRAND = re.compile(r"^(4\d{12,18}|5[1-5]\d{14}|2(?:2[2-9]|[3-6]\d|7[01])\d{12}|3[47]\d{13}|6(?:011|5\d\d)\d{12,15})$")
+
+
+def _is_card(raw: str) -> bool:
+    """Numero de tarjeta: Luhn valido Y (digitos agrupados con espacio/guion O prefijo de franquicia).
+    Evita falsos positivos con ids largos (p. ej. resoluciones de la CMF) que pasan Luhn por azar."""
+    digits = re.sub(r"\D", "", raw)
+    if not (13 <= len(digits) <= 19 and _luhn(digits)):
+        return False
+    return bool(re.search(r"[ -]", raw.strip())) or bool(_BRAND.match(digits))
+
+
 def find_secrets(text: str) -> list[str]:
     text = normalize(text)
     found = [label for label, pat in SECRET_PATTERNS if pat.search(text)]
     for m in CARD.finditer(text):
-        digits = re.sub(r"\D", "", m.group(0))
-        if 13 <= len(digits) <= 19 and _luhn(digits):
+        if _is_card(m.group(0)):
             found.append("CARD_NUMBER")
             break
     return found
 
 
-def redact(text: str) -> str:
+def redact(text: str, cards: bool = True) -> str:
     for label, pat in SECRET_PATTERNS:
         text = pat.sub(f"[REDACTED:{label}]", text)
+    if not cards:
+        return text
 
     def card(m: re.Match[str]) -> str:
-        digits = re.sub(r"\D", "", m.group(0))
-        return "[REDACTED:CARD_NUMBER]" if 13 <= len(digits) <= 19 and _luhn(digits) else m.group(0)
+        return "[REDACTED:CARD_NUMBER]" if _is_card(m.group(0)) else m.group(0)
 
     return CARD.sub(card, text)
 

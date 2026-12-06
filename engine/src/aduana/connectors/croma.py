@@ -54,7 +54,8 @@ def build_tools() -> list[ToolSpec]:
         is_search = name.endswith("_search")
         tools.append(ToolSpec(f"croma.{name}", d["description"].split(" Served by Croma")[0][:400], d["inputSchema"],
                               cost=COST_SEARCH if is_search else COST_FETCH, ttl=TTL,
-                              free_text=("query",) if "query" in props else ()))
+                              free_text=("query",) if "query" in props else (),
+                              defaults={"per_page": 3} if is_search and "per_page" in props else {}))
     return tools
 
 

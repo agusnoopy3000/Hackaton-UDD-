@@ -14,6 +14,8 @@ class ToolSpec:
     untrusted: bool = False  # bloquea si la salida contiene prompt injection
     free_text: tuple[str, ...] = ()  # args de texto libre: Canopy recibe su hash, no el texto
     max_output: int = 20000  # caracteres maximos devueltos al agente
+    simulated: bool = False  # conector de demostracion: no llama a un servicio real ni cuesta creditos
+    defaults: dict[str, Any] = field(default_factory=dict)  # argumentos por defecto (p. ej. per_page) para respuestas cortas
 
     @property
     def connector(self) -> str:

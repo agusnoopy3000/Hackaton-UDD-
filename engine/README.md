@@ -10,7 +10,7 @@ Gateway **MCP** + firewall por acción + bóveda + caché/presupuesto + caja neg
 ```bash
 cd engine
 uv sync
-uv run pytest                      # 47 pruebas: las 3 jugadas, endurecimiento, catalogo y API del panel
+uv run pytest                      # 68 pruebas: jugadas, endurecimiento, ataques, login TOTP, catalogo y API del panel
 uv run python scripts/demo_events.py   # respaldo de la demo sin IA
 ADUANA_OFFLINE=1 uv run aduana     # servidor en http://127.0.0.1:8000
 ```

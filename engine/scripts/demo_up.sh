@@ -23,7 +23,10 @@ cat <<EOF
 
   ======================  ADUANA PARA AGENTES · DEMO  ======================
   Modo conectores : $MODE
-  Panel           : http://127.0.0.1:5173/?token=$ADUANA_ADMIN_TOKEN
+  Panel           : http://127.0.0.1:5173   (login: correo + codigo de Google Authenticator)
+  Operadores      : jefe.compliance@demo.cl (admin) · analista@demo.cl (aprobador)  [policies/users.yaml]
+  Alta (1a vez)   : el enlace llega a la bandeja de desarrollo que se ve en la pantalla de login
+  Credencial de servicio (scripts): $ADUANA_ADMIN_TOKEN
   MCP (agente)    : http://127.0.0.1:8000/mcp
 
   Conectar Claude Code (otra terminal):
