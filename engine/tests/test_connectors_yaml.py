@@ -111,3 +111,10 @@ async def test_http_escapa_parametros_de_ruta(monkeypatch):
     await conn.call("inv", {"id": "../admin/x?y=1", "mes": "12"}, "k-123456789")
     assert seen["url"].startswith("https://erp.example/api/invoices/..%2Fadmin%2Fx%3Fy%3D1?") and "mes=12" in seen["url"]
     assert seen["auth"] == "Bearer k-123456789"
+
+
+def test_forbid_niega_valores_que_no_son_texto():
+    forb = {"forbid": [{"field": "sql", "regex": r"(?i)\bdrop\b"}]}
+    assert policy.violation(forb, {"sql": ["DROP TABLE x"]})
+    assert policy.violation(forb, {"sql": {"q": "drop"}})
+    assert policy.violation(forb, {"sql": "SELECT 1"}) is None

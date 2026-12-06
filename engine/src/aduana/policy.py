@@ -64,6 +64,8 @@ def violation(cons: dict[str, Any], args: dict[str, Any]) -> str | None:
     """Motivo de bloqueo por `forbid` / `one_of`, o None."""
     for f in cons.get("forbid", []):
         v = args.get(f["field"])
+        if v is not None and not isinstance(v, str):  # un valor que no es texto no se puede inspeccionar: se niega
+            return f"'{f['field']}' debe ser texto para poder revisarse."
         if isinstance(v, str) and re.search(f["regex"], norm(v)):
             return f"Valor prohibido en '{f['field']}': {f.get('reason', 'viola la politica del agente')}."
     oo = cons.get("one_of")
