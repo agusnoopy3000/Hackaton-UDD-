@@ -200,7 +200,7 @@ export default function App() {
           <Kpi label="Esperan aprobación" value={approvals.length} tone="text-amber-300" hint={`${t.ask} solicitudes en total`} />
           <Kpi label="Bloqueadas" value={t.block} tone="text-rose-300" />
           <Kpi label="Créditos gastados" value={t.creditos_gastados} />
-          <Kpi label="Créditos ahorrados (caché)" value={t.creditos_ahorrados} tone="text-sky-300" hint="estimado: costo de la llamada evitada" />
+          <Kpi label="Créditos ahorrados (caché)" value={t.creditos_ahorrados} tone="text-sky-300" hint="estimado (~1 crédito de Croma por llamada); el gasto grande es el de la IA" />
         </div>
 
         <div className="grid gap-4 lg:grid-cols-[1fr_420px]">

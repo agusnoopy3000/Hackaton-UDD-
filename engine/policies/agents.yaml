@@ -29,6 +29,6 @@ agents:
   - id: externo_15
     name: Agente Externo Consultora
     token: aduana_externo_15
-    budget: 15
+    budget: 3
     allow:
       - croma.cmf_sanctions_search

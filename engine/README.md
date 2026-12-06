@@ -45,7 +45,7 @@ claude mcp add --transport http aduana http://127.0.0.1:8000/mcp --header "Autho
 |---|---|---|---|
 | `fintech_01` | `aduana_fintech_01` | 120 | Croma CMF/LeyChile, web, línea de crédito ≤ 5.000 UF (con aprobación) |
 | `legal_02` | `aduana_legal_02` | 80 | Ley Chile, Corte Suprema |
-| `externo_15` | `aduana_externo_15` | 15 | Solo CMF (se agota con 1 consulta de 10 → prueba el tope) |
+| `externo_15` | `aduana_externo_15` | 3 | Solo CMF (se agota con 3 consultas → prueba el tope) |
 
 Cada agente **solo ve** las tools que su política le permite. Más: `aduana_whoami`, `aduana_check_approval`.
 Prueba por script: `uv run python scripts/mcp_smoke.py http://127.0.0.1:8000/mcp aduana_fintech_01`.

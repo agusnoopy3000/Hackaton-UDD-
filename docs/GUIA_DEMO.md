@@ -5,7 +5,7 @@ Todo se corre desde `engine/`. Con `--offline` no se gastan créditos de Croma.
 ## 1. Preparación (60 min antes)
 1. `uv sync --all-groups` y `cd panel && npm install && cd ..`
 2. `cp .env.example .env` y pega `CROMA_API_KEY` (el archivo está en .gitignore; nunca lo subas).
-3. `scripts/demo_up.sh --offline` para ensayar; `scripts/demo_up.sh` para Croma real (cada llamada cuesta ~1 crédito, medido: 3 llamadas = 3 créditos).
+3. `scripts/demo_up.sh --offline` para ensayar; `scripts/demo_up.sh` para Croma real (~1 crédito por llamada: 3 llamadas = 3 créditos).
 4. El script imprime la URL del panel con el token de admin y el comando para conectar Claude Code:
    `claude mcp add --transport http aduana http://127.0.0.1:8000/mcp --header "Authorization: Bearer aduana_fintech_01"`
 5. Pantalla partida: Claude Code a la izquierda, panel a la derecha.
@@ -24,7 +24,7 @@ Todo se corre desde `engine/`. Con `--offline` no se gastan créditos de Croma.
 
 ## 3. Guion de la presentación (90 s)
 1. **Alcance (10 s):** el banner "Croma ofrece 493 herramientas; la aduana deja ver 6". "El agente nunca tiene las llaves."
-2. **Verde (15 s):** pide "sanciones CMF deuda consolidada", repite. Muestra CACHÉ y créditos.
+2. **Verde (15 s):** pide "sanciones CMF deuda consolidada", repite. Muestra la etiqueta CACHÉ: la repetición no vuelve a llamar a Croma.
 3. **Rojo (20 s):** el agente lee la página trampa; la aduana la bloquea con el motivo. "La instrucción oculta nunca llegó al modelo."
 4. **Amarillo (25 s):** línea de 1.500 UF: queda pausada; aprueba en el panel y continúa. Luego 9.500 UF: bloqueada sin llegar a aprobación.
 5. **Caja negra (15 s):** Simular adulteración → ✗ en el registro exacto → Restaurar → ✓. Exportar evidencia firmada.

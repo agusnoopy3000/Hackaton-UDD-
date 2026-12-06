@@ -43,7 +43,7 @@ async def test_reset_deja_la_demo_como_nueva(client):
     assert ov["totals"]["eventos"] == 0 and ov["totals"]["creditos_gastados"] == 0 and ov["integrity"]["valid"] is True
     a = aduana.registry.agents["fintech_01"]
     first = await aduana.execute(a, "croma.cmf_sanctions_search", {"query": "banco"})
-    assert first.cache_hit is False and first.costo == 10  # el cache tambien se reinicio
+    assert first.cache_hit is False and first.costo == 1  # el cache tambien se reinicio
 
 
 async def test_overview_muestra_que_la_aduana_expone_pocas_de_las_tools_de_croma(client):

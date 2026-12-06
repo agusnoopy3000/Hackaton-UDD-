@@ -30,7 +30,7 @@ ALLOWED = (
     "leychile_norms_search", "pjud_supreme_court_rulings_search",
     "contraloria_cl_dictamenes_search", "sii_oficios_search",
 )
-COST_SEARCH, COST_FETCH = 10, 1  # ESTIMADO: busqueda en vivo vs. lectura de un registro (sin confirmar)
+COST_SEARCH, COST_FETCH = 1, 1  # observado en el dashboard de Croma: 3 llamadas = 3 creditos (~1 por llamada)
 TTL = 86400
 PIN_TTL_S = 600
 

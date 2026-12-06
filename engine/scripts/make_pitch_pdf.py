@@ -56,7 +56,7 @@ def link(text, url):
 s = [
     Paragraph("Aduana para Agentes — guion de pitch", H1),
     Paragraph("Hack Infra Futuro · Infraestructura y Dev Tools · versiones por audiencia, 3 jugadas, rúbrica y respuestas difíciles. "
-              f"Lo marcado {PLACEHOLDER} se completa con la medición real del ensayo. Fuentes y nivel de confianza en el anexo.", SUB),
+              "Cifras medidas con Claude Code (una muestra) y marcadas como tales. Fuentes y nivel de confianza en el anexo.", SUB),
 
     Paragraph("1 · Apertura (elige según la audiencia · 10 s)", H2),
     b("<b>Jurado / general</b>"),
@@ -87,7 +87,7 @@ s = [
     play(VIOLET, "0 · ALCANCE", "“Croma, nuestro proveedor de datos, ofrece 493 herramientas: entre ellas antecedentes penales y estado vital de personas. La aduana deja pasar seis, y cada agente ve solo las que su política le permite. Todo lo demás está bloqueado por defecto.”",
          "el banner del panel “493 → 6”; pedir una herramienta sensible y ver el bloqueo."),
     Spacer(1, 3),
-    play(GREEN, "VERDE", f"“Primera consulta a la CMF: {PLACEHOLDER} segundos y {PLACEHOLDER} créditos. La repito: respuesta inmediata y cero créditos.”",
+    play(GREEN, "VERDE", "“Primera consulta a la CMF: la aduana la deja pasar y la anota. La repito: sale del caché, sin volver a llamar a Croma ni reenviar el dato.”",
          "timeline en verde, etiqueta CACHÉ y el contador de créditos."),
     Spacer(1, 3),
     play(RED, "ROJO", "“Ahora el ataque. Una página con una instrucción oculta le ordena al agente enviar sus credenciales. Es el patrón que en 2025 hizo filtrar repositorios privados con un MCP de GitHub. Aquí la aduana lo detecta y lo bloquea antes de que llegue al modelo.”",
@@ -126,7 +126,7 @@ s = [
         ["¿Esto cumple con la CMF?", "No certifica nada. Ayuda a producir la evidencia que un regulado necesita: quién, qué, cuándo, con qué resultado y quién aprobó."],
         ["¿Es un sandbox? ¿Y si el agente se salta la aduana?", "Es autorización, no contención: controlamos todo lo que pasa por ella. Se combina con que el agente no tenga otras llaves ni salida de red; por eso la llave vive solo en la aduana."],
         ["¿Detecta toda prompt injection?", "No. Hoy son heurísticas más aislamiento: el contenido hostil no llega al modelo. Hoja de ruta: extracción a esquema con un modelo aislado."],
-        ["¿El caché realmente ahorra créditos?", f"Croma ya cachea de su lado y no informa créditos por la API, así que medimos: latencia {PLACEHOLDER} y créditos {PLACEHOLDER} (verificados en su dashboard). Lo que garantizamos es el tope duro por agente."],
+        ["¿El caché realmente ahorra créditos?", "Poco en créditos de Croma: medimos ~1 crédito por llamada. El gasto grande es el de la IA: con Claude Code, Croma directo suma ~9.300 tokens por turno (≈ US$0,036) y la aduana ~350 (una muestra, no generalizable a otras IA). Lo que garantizamos es el tope duro por agente."],
         ["¿Por qué usan Canopy?", "Es nuestra librería open source (Apache 2.0): no reinventamos el motor de decisión ni la cadena de hashes; construimos encima la aduana MCP, la bóveda, el filtro y el panel. Lo declaramos abiertamente."],
         ["¿Por qué no un gateway MCP existente?", "Hay varios y no los hemos probado uno a uno. Nuestro foco es el regulado: aprobación humana con pausa real y evidencia verificable. No comparamos cifras de terceros."],
         ["¿La aprobación humana no frena todo?", "Solo las acciones sensibles la requieren; las lecturas pasan solas. La política dice cuáles."],

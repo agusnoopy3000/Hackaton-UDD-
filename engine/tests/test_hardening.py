@@ -40,16 +40,16 @@ async def test_doble_aprobacion_ejecuta_una_sola_vez(aduana):
 
 
 async def test_tope_de_presupuesto_bajo_concurrencia(aduana):
-    e = ag(aduana, "externo_15")  # tope 15, cada consulta cuesta 10: solo UNA puede pasar
+    e = ag(aduana, "externo_15")  # tope 3, cada consulta cuesta 1: solo TRES pueden pasar
     res = await asyncio.gather(*[aduana.execute(e, "croma.cmf_sanctions_search", {"query": f"q{i}"}) for i in range(6)])
-    assert sum(r.status == "ok" for r in res) == 1
-    assert aduana.store.budget("externo_15")["gastados"] == 10
+    assert sum(r.status == "ok" for r in res) == 3
+    assert aduana.store.budget("externo_15")["gastados"] == 3
 
 
 async def test_cache_no_se_comparte_entre_agentes(aduana):
     await aduana.execute(ag(aduana, "fintech_01"), "croma.leychile_norms_search", {"query": "fintech"})
     other = await aduana.execute(ag(aduana, "legal_02"), "croma.leychile_norms_search", {"query": "fintech"})
-    assert other.cache_hit is False and other.costo == 10
+    assert other.cache_hit is False and other.costo == 1
 
 
 async def test_busqueda_legitima_no_cae_en_el_codigo_civil_de_canopy(aduana):
