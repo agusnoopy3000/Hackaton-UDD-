@@ -174,7 +174,7 @@ export default function App() {
   if (!overview) return <div className="grid min-h-screen place-items-center text-zinc-400">{error ? `Sin conexión con el motor: ${error}` : "Conectando…"}</div>;
 
   const t = overview.totals, cat = overview.catalog;
-  const demo = true; // los botones de demo responden 403 si el motor no tiene ADUANA_DEMO=1
+  const demo = !!overview?.demo;
   const resetDemo = async () => { if (confirm("¿Reiniciar la demo? Borra eventos, caché, presupuesto y la caja negra.")) { await api("/v1/admin/demo/reset", { method: "POST" }); refresh(); } };
 
   return (

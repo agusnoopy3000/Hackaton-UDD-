@@ -30,3 +30,11 @@ def scan(text: str) -> list[str]:
 def sanitize(text: str) -> str:
     """Quita texto oculto y caracteres invisibles antes de entregar contenido limpio al modelo."""
     return HIDDEN.sub("", ZERO_WIDTH.sub("", text))
+
+
+def neutralize(text: str) -> str:
+    """Reemplaza los fragmentos con forma de instruccion por un marcador (para fuentes oficiales que no se bloquean)."""
+    cleaned = ZERO_WIDTH.sub("", text)
+    for _label, pat in PATTERNS:
+        cleaned = pat.sub("[REMOVIDO por la aduana: texto con forma de instruccion]", cleaned)
+    return cleaned

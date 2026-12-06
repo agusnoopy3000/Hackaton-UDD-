@@ -20,6 +20,7 @@ class Settings:
     # Sin CROMA_API_KEY el motor corre con conectores simulados (demo/pruebas sin red).
     offline: bool = field(default_factory=lambda: not os.getenv("CROMA_API_KEY") or os.getenv("ADUANA_OFFLINE") == "1")
     demo: bool = field(default_factory=lambda: os.getenv("ADUANA_DEMO") == "1")  # habilita reset/alterar-log
+    approval_ttl_s: float = field(default_factory=lambda: float(os.getenv("ADUANA_APPROVAL_TTL", "600")))
     approval_timeout_s: float = field(default_factory=lambda: float(os.getenv("ADUANA_APPROVAL_TIMEOUT", "120")))
     # /v1/admin/* SIEMPRE exige token: aprueba pagos y revoca agentes. Si no se define, se genera uno al arrancar.
     admin_token: str = field(default_factory=lambda: os.getenv("ADUANA_ADMIN_TOKEN") or secrets.token_urlsafe(18))
