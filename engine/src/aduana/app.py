@@ -231,17 +231,20 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         except KeyError:
             raise HTTPException(404, "Aprobacion no encontrada")
 
-    @app.post("/v1/admin/agents/{agent_id}/revoke", dependencies=[Depends(admin_role)])
-    def revoke(agent_id: str):
-        if agent_id not in aduana.registry.agents:
-            raise HTTPException(404, "Agente no encontrado")
-        return {"agent": agent_id, "revoked": True, "invalidated_approvals": aduana.revoke(agent_id)}
+    def quien(p: Principal) -> str:
+        return "servicio" if p is SERVICE else f"{p.name} <{p.email}>"
 
-    @app.post("/v1/admin/agents/{agent_id}/restore", dependencies=[Depends(admin_role)])
-    def restore(agent_id: str):
+    @app.post("/v1/admin/agents/{agent_id}/revoke")
+    def revoke(agent_id: str, p: Principal = Depends(admin_role)):
         if agent_id not in aduana.registry.agents:
             raise HTTPException(404, "Agente no encontrado")
-        aduana.store.restore(agent_id)
+        return {"agent": agent_id, "revoked": True, "invalidated_approvals": aduana.revoke(agent_id, quien(p))}
+
+    @app.post("/v1/admin/agents/{agent_id}/restore")
+    def restore(agent_id: str, p: Principal = Depends(admin_role)):
+        if agent_id not in aduana.registry.agents:
+            raise HTTPException(404, "Agente no encontrado")
+        aduana.unrevoke(agent_id, quien(p))
         return {"agent": agent_id, "revoked": False}
 
     @app.get("/v1/admin/integrity", dependencies=[Depends(viewer)])

@@ -59,12 +59,13 @@ ejecución única) → **caché**/presupuesto atómico → conector (llave de la
 | `schemas.py` | **Contrato del evento** que consume el panel |
 
 ## Para iterar
-- Capa 2 (hook de Claude Code para `Bash`, `Write`, `Edit`, `WebFetch`): `hooks/aduana_pretooluse.py` y `hooks/settings.example.json`; instalación en `../docs/INTEGRACION_CLIENTE.md`.
+- Capa 2 (hook de Claude Code para `Bash`, `Write`, `Edit`, `Read`, `Grep`, `WebFetch`): `hooks/aduana_pretooluse.py`, `hooks/settings.example.json` y las reglas en `policies/fragments/hook_claude_code.yaml`; instalación en `../docs/INTEGRACION_CLIENTE.md`.
 - Reglas nuevas: `policies/policy.yaml`. Se valida al arrancar: si tiene un error, el servidor no inicia.
 - Verificar la caja negra: `GET /v1/admin/integrity` (header `X-Admin-Token`), o sin servidor:
   `uv run aduana-verify data/audit.log --pubkey <public_key de /v1/admin/integrity>`.
 - La cadena va firmada con `data/aduana_ed25519` (se crea sola). Si borras esa llave o traes un `audit.log` de otra
-  instalación, el servidor no arranca: mueve el `audit.log` viejo a otro lugar para empezar una cadena nueva.
+  instalación, el servidor no arranca. Tampoco arranca si al `audit.log` le faltan entradas al final o si lo borras. Para empezar
+  una cadena nueva a propósito, mueve el `audit.log` viejo a otro lugar y arranca una vez con `ADUANA_NEW_CHAIN=1`.
 - `/v1/admin/*` exige sesión de operador (correo + TOTP) o, para scripts, `X-Admin-Token`. Si no defines `ADUANA_ADMIN_TOKEN`, se genera uno y se muestra en la consola.
 - Las aprobaciones vencen (`ADUANA_APPROVAL_TTL`, 600 s por defecto) y quedan atadas al hash de la policy: no la edites con aprobaciones pendientes.
 - Pendientes conocidos: confirmar los endpoints de Croma; panel React; anclar el último hash de la cadena fuera

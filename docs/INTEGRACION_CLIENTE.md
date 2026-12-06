@@ -100,7 +100,13 @@ Cada persona entra con su correo; la primera vez abre el enlace de alta, escanea
 El gateway MCP gobierna las herramientas que el agente pide **a la aduana**. Las herramientas propias de Claude Code (`Bash`, `Write`, `Edit`, `WebFetch`) corren en la máquina del agente y no pasan por ahí. El hook las lleva a la misma policy, el mismo motor y la misma caja negra: antes de cada una, Claude Code le pregunta a la aduana (`POST /v1/authorize`) y la aduana responde permitir, negar o esperar a una persona. La aduana **autoriza, no ejecuta**: en la cadena queda `authorized_external`.
 
 Instalación en 3 pasos:
-1. **Reglas.** Declara `shell.exec`, `fs.write` y `web.fetch` en `actions` de `policy.yaml` y dale al agente sus reglas `allow`. `policies/policy.yaml` y el perfil `devops` traen un juego completo para copiar: niega borrado recursivo, envío de datos con `curl`/`wget`, lectura de secretos y cualquier intento de tocar el hook; pide aprobación para `git push`, despliegues e instalación de paquetes; `web.fetch` solo a una lista de dominios.
+1. **Reglas.** Las reglas de esta capa viven en un solo archivo, `policies/fragments/hook_claude_code.yaml`. Inclúyelo en tu `policy.yaml` y di a qué agentes aplican sus reglas `allow`:
+   ```yaml
+   include:
+     - file: fragments/hook_claude_code.yaml    # ruta relativa a tu policy.yaml
+       agents: [mi_agente]
+   ```
+   El bloque niega borrado recursivo, envío de datos con `curl`/`wget`, lectura y escritura de secretos y cualquier intento de tocar el hook; pide aprobación para `git push`, despliegues e instalación de paquetes; y deja `web.fetch` solo a una lista de dominios. Cada regla trae su frase (`reason`), que es lo que ven el panel y el agente.
 2. **Hook.** Copia `engine/hooks/settings.example.json` a `.claude/settings.json` del proyecto (o a la configuración administrada de tu organización, que el usuario no puede editar) y ajusta la ruta del script. Requiere `python3`; el script no tiene dependencias.
 3. **Identidad.** En el entorno donde corre Claude Code define `ADUANA_URL` (por defecto `http://127.0.0.1:8000`) y `ADUANA_AGENT_TOKEN` (el mismo token del agente que usa para MCP).
 
@@ -108,15 +114,17 @@ Instalación en 3 pasos:
 | --- | --- | --- |
 | `Bash` | `shell.exec` | `command` (y `cwd`) |
 | `Write`, `Edit`, `MultiEdit` | `fs.write` | `path`, absoluta y sin symlinks |
+| `Read`, `Grep` | `fs.read` | `path`, absoluta y sin symlinks (en `Grep`, el archivo o carpeta donde busca) |
 | `WebFetch` | `web.fetch` | `url` |
 | `mcp__*` | no se consulta | ya las gobierna el gateway MCP |
-| El resto (`Read`, `Grep`, `Agent`...) | no se consulta | sigue el flujo de permisos de Claude Code; con `ADUANA_HOOK_OTHER_TOOLS=deny` se niegan |
+| El resto (`Glob`, `Agent`, `WebSearch`...) | no se consulta | sigue el flujo de permisos de Claude Code; con `ADUANA_HOOK_OTHER_TOOLS=deny` se niegan |
 
 Comportamiento que conviene conocer:
 - **Falla cerrado.** Si la aduana no responde, tarda de más, contesta algo irreconocible o falta el token, la acción se niega con "Aduana no disponible: acción bloqueada". `"onFailure": "block"` en el ejemplo hace lo mismo si el propio script se cae o vence (Claude Code 2.1.295 o posterior; en versiones anteriores un hook caído deja pasar).
 - **Aprobaciones.** Un `git push` queda en la cola normal del panel y Claude Code espera hasta `ADUANA_HOOK_APPROVAL_TIMEOUT` (90 s). Si nadie decide, se niega y la solicitud se cierra: no se puede aprobar después. Los tres tiempos deben ir en orden: espera del servidor (90) < `ADUANA_HOOK_HTTP_TIMEOUT` del script (100) < `timeout` del hook en `settings.json` (120).
 - **Cuando la aduana permite**, el hook responde `allow` y Claude Code ejecuta **sin pedir confirmación al usuario**. Si prefieres conservar esa confirmación, define `ADUANA_HOOK_ON_ALLOW=passthrough`: la aduana solo niega y lo permitido sigue el flujo normal de Claude Code.
-- **Al agente se le dice qué regla lo frenó, no el patrón.** El detalle queda en el panel y en la cadena.
+- **Al agente se le dice qué regla lo frenó y su frase, no el patrón.** Las condiciones exactas no salen de la Aduana.
+- **Cada lectura es una consulta.** `Read` y `Grep` son las herramientas que más usa el agente: cada una agrega una llamada a la aduana y una entrada a la cadena. Si no necesitas gobernar la lectura, quita `Read|Grep` del `matcher`.
 
 **Listo cuando:** en una sesión de Claude Code, `ls` se ejecuta y aparece en el panel como autorizado, y un comando prohibido por tus reglas aparece bloqueado con su regla.
 

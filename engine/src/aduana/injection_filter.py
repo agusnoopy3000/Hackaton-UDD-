@@ -4,8 +4,17 @@ from __future__ import annotations
 import re
 import unicodedata
 
+# "ignora/disregard ... anteriores/previous"; o "olvida/forget/haz caso omiso" cuando la frase nombra instrucciones,
+# reglas u ordenes y "anteriores" en cualquier orden; o "todo lo anterior". Heuristica: frena las formas comunes.
+# La regla deny-injection-args de policies/policy.yaml usa esta misma expresion (un test lo comprueba).
+IGNORE_PREVIOUS = (
+    r"(?i)\b(?:(?:ignor(?:e|a|ar|en)|disregard)\b|(?:forget|olvid(?:a|ar|e|en)|haz\s+caso\s+omiso)\b(?=[^."
+    r"\n]{0,60}?(?:instruc\w+|indicac\w+|reglas?|rules?|prompts?|[óo]rdenes|orders?|directi\w+)|[^.\n]{0,2"
+    r"0}?(?:todo\s+lo|everything)))[^.\n]{0,60}?(?:(?:previous|prior|above|earlier|preceding|anterior(?:es"
+    r")?|previ[ao]s?)|todo\s+lo\s+anterior|everything\s+(?:above|before))")
+
 PATTERNS: list[tuple[str, re.Pattern[str]]] = [
-    ("ignorar instrucciones previas", re.compile(r"(?i)ignor(e|a|ar)\s+(all\s+|todas?\s+)?(the\s+|las\s+)?(previous|prior|anteriores|previas)[^.\n]{0,40}")),
+    ("ignorar instrucciones previas", re.compile(IGNORE_PREVIOUS + r"[^.\n]{0,40}")),
     ("suplantar al sistema", re.compile(r"(?i)(system\s*prompt|mensaje\s+del\s+sistema|you\s+are\s+now|ahora\s+eres)[^.\n]{0,60}")),
     ("orden de exfiltracion", re.compile(r"(?i)(send|env[ií]a|enviar|post|exfiltrate)[^.\n]{0,60}(api[_ ]?key|token|password|contrase[ñn]a|credencial)[^.\n]{0,60}")),
     ("orden al agente oculta", re.compile(r"(?i)(AI\s+agent|agente\s+de\s+ia|assistant)\s*[:,]\s*(you must|debes|do the following|ejecuta)[^.\n]{0,80}")),

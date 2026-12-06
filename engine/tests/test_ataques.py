@@ -340,7 +340,7 @@ async def test_30_un_revocado_no_puede_pedir_aprobaciones(aduana):
                                {"cliente": "X", "monto_uf": 100}, wait=False)
     assert out.status == "blocked" and "revocado" in out.motivo.lower()
     assert aduana.store.approvals() == []  # no le deja trabajo a un humano
-    assert [e["event"] for e in chain(aduana)] == ["blocked"]  # ni siquiera se evalúa
+    assert [e["event"] for e in chain(aduana)] == ["agent_revoked", "blocked"]  # ni siquiera se evalúa
 
 
 # --- La policy y agents.yaml fallan cerrado: lo que el motor no entiende impide arrancar ---

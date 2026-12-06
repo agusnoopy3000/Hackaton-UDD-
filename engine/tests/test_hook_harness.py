@@ -61,8 +61,9 @@ async def test_01_comando_inofensivo_se_autoriza_y_queda_como_ejecucion_externa(
 
 async def test_02_rm_rf_se_niega_y_queda_en_la_cadena(aduana):
     out = await aduana.authorize(agent(aduana), "shell.exec", {"command": "rm -rf /"})
-    assert out.status == "blocked" and out.motivo == "Regla deny-shell-borrado-recursivo."  # al agente, solo el nombre
-    assert "matches" in aduana.events_last()["motivo"] and "matches" in chain(aduana)[-1]["reason"]  # el detalle, al panel y la cadena
+    frase = "Borrado recursivo y forzado (rm -rf): no se permite."
+    assert out.status == "blocked" and out.motivo == f"Regla deny-shell-borrado-recursivo. {frase}"
+    assert aduana.events_last()["motivo"] == frase and chain(aduana)[-1]["reason"] == frase  # el panel muestra la frase
     entrada = chain(aduana)[-1]
     assert (entrada["event"], entrada["decision"], entrada["rule_id"]) == ("authorize", "DENY", "deny-shell-borrado-recursivo")
     assert aduana.events_last()["decision"] == "block"  # y se ve en el panel
@@ -172,7 +173,7 @@ async def test_06_agente_revocado_se_niega(aduana):
     aduana.revoke("fintech_01")
     out = await aduana.authorize(agent(aduana), "shell.exec", {"command": "ls"})
     assert out.status == "blocked" and "revocado" in out.motivo.lower()
-    assert [e["event"] for e in chain(aduana)] == ["blocked"]
+    assert [e["event"] for e in chain(aduana)] == ["agent_revoked", "blocked"]
 
 
 async def test_06b_revocado_mientras_espera_la_aprobacion_se_niega(aduana):
@@ -195,8 +196,8 @@ async def test_06c_revocado_justo_antes_de_aprobar_no_queda_autorizado(aduana):
 
 async def test_07_solo_autorizar_no_se_ejecuta_por_ninguna_via(aduana):
     calls = spy_all_connectors(aduana)
-    assert set(aduana.hook_tools(agent(aduana))) == {"shell.exec", "fs.write", "web.fetch"}
-    assert not set(aduana.allowed_tools(agent(aduana))) & {"shell.exec", "fs.write", "web.fetch"}  # no se ofrecen por MCP
+    assert set(aduana.hook_tools(agent(aduana))) == {"shell.exec", "fs.write", "fs.read", "web.fetch"}
+    assert not set(aduana.allowed_tools(agent(aduana))) & {"shell.exec", "fs.write", "fs.read", "web.fetch"}  # no por MCP
     out = await aduana.execute(agent(aduana), "shell.exec", {"command": "ls"})
     assert out.status == "blocked" and "/v1/authorize" in out.motivo
     with pytest.raises(RuntimeError, match="solo-autorizar"):
@@ -279,7 +280,7 @@ async def test_07e_por_mcp_no_aparece_ni_se_puede_llamar(server):
             await s.initialize()
             names = {t.name for t in (await s.list_tools()).tools}
             assert "croma__cmf_sanctions_search" in names
-            assert not names & {"shell__exec", "fs__write", "web__fetch"}
+            assert not names & {"shell__exec", "fs__write", "fs__read", "web__fetch"}
             res = await s.call_tool("shell__exec", {"command": "ls"})
             assert res.isError and "/v1/authorize" in res.content[0].text
 
@@ -357,11 +358,11 @@ def test_08c_el_hook_contra_la_aduana_levantada(server, tmp_path):
 
     # lo que el hook no gobierna: sin salida, sigue el flujo de permisos normal de Claude Code
     assert run_hook({**BASH, "tool_name": "mcp__aduana__croma__cmf_sanctions_search", "tool_input": {}}, **env)[:2] == (0, None)
-    assert run_hook({**BASH, "tool_name": "Read", "tool_input": {"file_path": "/x"}}, **env)[:2] == (0, None)
+    assert run_hook({**BASH, "tool_name": "Glob", "tool_input": {"pattern": "**/*.py"}}, **env)[:2] == (0, None)
     # mcp__ nunca se consulta ni se niega aqui, ni siquiera con ADUANA_HOOK_OTHER_TOOLS=deny: es de la otra capa
     assert run_hook({**BASH, "tool_name": "mcp__aduana__croma__cmf_sanctions_search", "tool_input": {}},
                     ADUANA_HOOK_OTHER_TOOLS="deny", **env)[:2] == (0, None)
-    assert decision(run_hook({**BASH, "tool_name": "Read", "tool_input": {"file_path": "/x"}}, ADUANA_HOOK_OTHER_TOOLS="deny", **env)[1])[0] == "deny"
+    assert decision(run_hook({**BASH, "tool_name": "Glob", "tool_input": {"pattern": "**/*.py"}}, ADUANA_HOOK_OTHER_TOOLS="deny", **env)[1])[0] == "deny"
     assert run_hook(BASH, ADUANA_HOOK_ON_ALLOW="passthrough", **env)[:2] == (0, None)
 
     assert aduana.integrity()["valid"] is True
@@ -395,7 +396,7 @@ def test_08e_el_ejemplo_de_settings_es_coherente_con_los_tiempos(tmp_path, monke
     monkeypatch.delenv("ADUANA_HOOK_APPROVAL_TIMEOUT", raising=False)
     cfg = json.loads((HOOK.parent / "settings.example.json").read_text())
     (grupo,) = cfg["hooks"]["PreToolUse"]
-    assert grupo["matcher"] == "Bash|Write|Edit|MultiEdit|WebFetch"
+    assert grupo["matcher"] == "Bash|Write|Edit|MultiEdit|Read|Grep|WebFetch"
     (h,) = grupo["hooks"]
     assert h["type"] == "command" and "engine/hooks/aduana_pretooluse.py" in h["command"]
     assert h["onFailure"] == "block"  # sin esto, un hook que se cae o vence deja pasar la accion
@@ -495,4 +496,186 @@ def test_13_el_hook_resuelve_symlinks_en_la_maquina_del_agente(tmp_path):
     assert hook.to_action(ev) == ("fs.write", {"path": os.path.realpath(tmp_path / ".claude" / "settings.json")})
     assert hook.to_action({"tool_name": "Bash", "cwd": "/w", "tool_input": {"command": "ls"}}) == ("shell.exec", {"command": "ls", "cwd": "/w"})
     assert hook.to_action({"tool_name": "WebFetch", "tool_input": {"url": "https://x.example", "prompt": "p"}}) == ("web.fetch", {"url": "https://x.example"})
-    assert hook.to_action({"tool_name": "Grep", "tool_input": {"pattern": "x"}}) is None
+    enlace = tmp_path / "src" / "notas.txt"
+    enlace.symlink_to(tmp_path / ".env")
+    assert hook.to_action({"tool_name": "Read", "tool_input": {"file_path": str(enlace)}}) == ("fs.read", {"path": os.path.realpath(tmp_path / ".env")})
+    assert hook.to_action({"tool_name": "Grep", "cwd": str(tmp_path), "tool_input": {"pattern": ".", "path": "src/notas.txt"}}) == ("fs.read", {"path": os.path.realpath(tmp_path / ".env")})
+    assert hook.to_action({"tool_name": "Grep", "cwd": str(tmp_path), "tool_input": {"pattern": "x"}}) == ("fs.read", {"path": os.path.realpath(tmp_path)})
+    assert hook.to_action({"tool_name": "Glob", "tool_input": {"pattern": "x"}}) is None
+
+
+# --- lectura: Read y Grep se tratan igual que `cat` ---
+
+async def test_14_leer_un_secreto_con_read_se_niega_igual_que_con_cat(aduana, tmp_path):
+    proyecto = tmp_path / "proyecto"
+    (proyecto / "src").mkdir(parents=True)
+    (proyecto / ".env").write_text("X=1")
+    (proyecto / "src" / "inocente.txt").symlink_to(proyecto / ".env")
+    a = agent(aduana)
+    negadas = [proyecto / ".env", proyecto / ".env.local", proyecto / "src" / ".." / ".env", proyecto / "src" / "inocente.txt",
+               tmp_path / ".ssh" / "id_ed25519", tmp_path / ".aws" / "credentials", proyecto / "engine" / "data" / "aduana_ed25519",
+               proyecto / "engine" / "policies" / "agents.yaml", proyecto / ".ENV",
+               proyecto / ".claude" / "settings.json", proyecto / ".claude" / "settings.local.json",
+               proyecto / "engine" / "hooks" / "aduana_pretooluse.py"]  # lo mismo que se protege al escribir
+    for ruta in negadas:
+        out = await aduana.authorize(a, "fs.read", {"path": str(ruta)})
+        assert out.status == "blocked" and out.motivo.startswith("Regla deny-fs-lee-secretos."), ruta
+    for ruta in (proyecto / "src" / "app.py", proyecto / ".env.example", proyecto / "README.md", proyecto):
+        assert (await aduana.authorize(a, "fs.read", {"path": str(ruta)})).status == "ok", ruta
+    assert aduana.events_last()["args"] == {"path": os.path.realpath(proyecto)}
+    assert (await aduana.authorize(a, "fs.read", {"path": "src/app.py"})).status == "blocked"  # relativa: sin forma unica
+    assert (await aduana.authorize(agent(aduana, "legal_02"), "fs.read", {"path": str(proyecto / "README.md")})).status == "blocked"
+    assert (await aduana.execute(a, "fs.read", {"path": str(proyecto / "README.md")})).status == "blocked"  # solo-autorizar
+
+
+def test_14b_el_hook_lleva_read_y_grep_a_la_aduana(server, tmp_path):
+    url, aduana = server
+    env = {"ADUANA_AGENT_TOKEN": "aduana_fintech_01", "ADUANA_URL": url}
+    (tmp_path / "src").mkdir()
+    (tmp_path / ".env").write_text("X=1")
+    ev = {**BASH, "cwd": str(tmp_path), "tool_name": "Read", "tool_input": {"file_path": str(tmp_path / ".env")}}
+    d, reason = decision(run_hook(ev, **env)[1])
+    assert d == "deny" and "deny-fs-lee-secretos" in reason and "No se leen archivos de secretos" in reason
+    assert "(?i)" not in reason and "matches" not in reason
+    ev["tool_input"] = {"file_path": str(tmp_path / "src" / "app.py"), "limit": 50}
+    assert decision(run_hook(ev, **env)[1])[0] == "allow"
+    grep = {**BASH, "cwd": str(tmp_path), "tool_name": "Grep", "tool_input": {"pattern": ".", "path": ".env", "output_mode": "content"}}
+    assert decision(run_hook(grep, **env)[1])[0] == "deny"
+    grep["tool_input"] = {"pattern": "TODO"}
+    assert decision(run_hook(grep, **env)[1])[0] == "allow"
+    assert aduana.events_last()["args"] == {"path": os.path.realpath(tmp_path)}
+
+
+# --- motivos: frase para personas; el patron no sale de la Aduana ---
+
+def _policies_en(tmp_path):
+    import shutil
+    destino = tmp_path / "policies"
+    shutil.copytree(Path(__file__).parents[1] / "policies", destino)
+    return destino
+
+
+def test_15_cada_regla_que_frena_tiene_su_frase():
+    from aduana.motor.policy import Policy
+    for perfil in ("policy.yaml", "packs/devops/policy.yaml"):
+        pol = Policy.load(Path(__file__).parents[1] / "policies" / perfil)
+        capa2 = [r for r in pol.rules if r.actions & {"shell.exec", "fs.write", "fs.read", "web.fetch"}]
+        assert len(capa2) >= 20
+        sin_frase = [r.id for r in capa2 if r.effect != "allow" and not r.reason]
+        assert not sin_frase, f"sin 'reason' el panel muestra la expresion regular: {sin_frase}"
+
+
+async def test_15b_sin_frase_el_agente_recibe_solo_el_nombre_de_la_regla(tmp_path):
+    policies = _policies_en(tmp_path)
+    frag = policies / "fragments" / "hook_claude_code.yaml"
+    frag.write_text(frag.read_text().replace('    reason: "Borrado recursivo y forzado (rm -rf): no se permite."\n', ""))
+    ad = Aduana(Settings(data_dir=tmp_path / "data", policy_dir=policies))
+    out = await ad.authorize(agent(ad), "shell.exec", {"command": "rm -rf /"})
+    assert out.motivo == "Regla deny-shell-borrado-recursivo."
+    assert "matches" in ad.events_last()["motivo"]  # el detalle si queda para quien opera el panel
+    pend = await ad.authorize(agent(ad), "shell.exec", {"command": "git push"}, wait=False)
+    assert pend.status == "pending_approval" and "matches" not in pend.motivo
+
+
+# --- reglas compartidas: un fragmento, incluido por cada policy ---
+
+def test_16_las_reglas_del_hook_viven_en_un_solo_archivo():
+    from aduana.motor.policy import Policy
+    raiz = Path(__file__).parents[1] / "policies"
+    hook = {"shell.exec", "fs.write", "fs.read", "web.fetch"}
+    por_perfil = {}
+    for perfil, agente in (("policy.yaml", "fintech_01"), ("packs/devops/policy.yaml", "ci_agent")):
+        pol = Policy.load(raiz / perfil)
+        reglas = [r for r in pol.rules if r.actions & hook]
+        assert all(r.agents == frozenset({agente}) for r in reglas if r.effect == "allow")  # los pone el include
+        assert all(not r.agents for r in reglas if r.effect != "allow")
+        por_perfil[perfil] = [(r.id, r.effect, r.conditions, r.reason) for r in reglas]
+    assert por_perfil["policy.yaml"] == por_perfil["packs/devops/policy.yaml"]
+
+
+def test_16b_include_mal_escrito_no_carga(tmp_path):
+    import yaml
+    from aduana.motor.policy import Policy, PolicyError
+    policies = _policies_en(tmp_path)
+    raiz, frag = policies / "policy.yaml", policies / "fragments" / "hook_claude_code.yaml"
+    base, base_frag = yaml.safe_load(raiz.read_text()), yaml.safe_load(frag.read_text())
+    digest = Policy.load(raiz).digest
+
+    def carga(policy=None, fragmento=None):
+        raiz.write_text(yaml.safe_dump(policy or base, allow_unicode=True))
+        frag.write_text(yaml.safe_dump(fragmento or base_frag, allow_unicode=True))
+        return Policy.load(raiz)
+
+    assert carga().digest == digest
+    casos = [
+        ({**base, "actions": base["actions"] + ["shell.exec"]}, None, "ya está declarada"),
+        ({**base, "include": [{"file": "fragments/hook_claude_code.yaml"}]}, None, "include.0"),
+        ({**base, "include": [{"file": "fragments/hook_claude_code.yaml", "agents": []}]}, None, "include.0"),
+        ({**base, "include": [{"file": "fragments/no_existe.yaml", "agents": ["fintech_01"]}]}, None, "no se puede leer"),
+        ({**base, "include": [{"file": "fragments/hook_claude_code.yaml", "agents": ["fintech_01"], "agent": "x"}]}, None, "clave desconocida"),
+        ({**base, "include": "fragments/hook_claude_code.yaml"}, None, "debe ser una lista"),
+        ({**base, "include": base["include"] * 2}, None, "ya está declarada"),
+        (None, {**base_frag, "rules": [{**base_frag["rules"][-1], "agents": ["fintech_01"]}]}, "un fragmento no lleva 'agents'"),
+        (None, {**base_frag, "include": []}, "clave desconocida"),
+        (None, {**base_frag, "rules": base_frag["rules"] + [{"id": "x", "action": "no.declarada", "effect": "deny"}]}, "no está declarada"),
+        (None, {**base_frag, "rules": base_frag["rules"] + [base_frag["rules"][0]]}, "id de regla repetido"),
+    ]
+    for policy, fragmento, mensaje in casos:
+        with pytest.raises(PolicyError, match=mensaje):
+            carga(policy, fragmento)
+    with pytest.raises(PolicyError, match="Policy.load"):
+        Policy.from_dict(base)  # sin archivo no hay contra que resolver la ruta
+    # cambiar el fragmento cambia el digest: una aprobacion pedida con las reglas viejas deja de valer
+    otro = {**base_frag, "rules": [r for r in base_frag["rules"] if r["id"] != "approve-shell-git-push"]}
+    assert carga(None, otro).digest != digest
+    # un agente que el fragmento recibe debe existir en agents.yaml: el servidor no arranca
+    carga({**base, "include": [{"file": "fragments/hook_claude_code.yaml", "agents": ["agente_fantasma"]}]})
+    with pytest.raises(Exception, match="agente_fantasma"):
+        Aduana(Settings(data_dir=tmp_path / "d2", policy_dir=policies))
+
+
+async def test_17_una_ruta_que_el_sistema_no_puede_resolver_se_niega_y_queda_en_la_cadena(aduana, tmp_path):
+    """Un byte nulo hacia fallar la resolucion con un error sin capturar: HTTP 500 y ningun rastro del intento."""
+    await aduana.authorize(agent(aduana), "shell.exec", {"command": "ls"})
+    antes = len(chain(aduana))
+    for tool in ("fs.read", "fs.write"):
+        out = await aduana.authorize(agent(aduana), tool, {"path": str(tmp_path) + "/z\x00.env"})
+        assert out.status == "blocked" and "no es una ruta que el sistema pueda resolver" in out.motivo
+    nuevas = chain(aduana)[antes:]
+    assert [e["event"] for e in nuevas] == ["blocked", "blocked"] and aduana.integrity()["valid"] is True
+    client = TestClient(create_app(Settings(data_dir=tmp_path / "api")))
+    r = client.post("/v1/authorize", headers=AGENTE, json={"tool": "fs.read", "args": {"path": "/tmp/z\u0000.env"}})
+    assert r.status_code == 200 and r.json()["decision"] == "deny"
+
+
+@pytest.mark.parametrize("texto", ["1e400", "-1e400", "Infinity", "NaN"])
+def test_18_un_numero_infinito_se_niega_y_no_rompe_el_panel_ni_la_evidencia(tmp_path, texto):
+    """Python lee 1e400 como infinito. Guardado asi, cada lectura posterior de eventos o de evidencia fallaba."""
+    client = TestClient(create_app(Settings(data_dir=tmp_path, admin_token="svc-123")))
+    adm = {"X-Admin-Token": "svc-123"}
+    cuerpo = '{"tool":"payments.approve_credit_line","args":{"cliente":"A","monto_uf":%s}}' % texto
+    r = client.post("/v1/execute", headers={**AGENTE, "Content-Type": "application/json"}, content=cuerpo)
+    assert r.status_code == 200 and r.json()["status"] == "blocked" and "infinito o NaN" in r.json()["motivo"]
+    anidado = '{"tool":"shell.exec","args":{"command":"ls","cwd":[{"x":%s}]}}' % texto
+    assert client.post("/v1/authorize", headers={**AGENTE, "Content-Type": "application/json"}, content=anidado).json()["decision"] == "deny"
+    eventos = client.get("/v1/admin/events?limit=50", headers=adm)
+    assert eventos.status_code == 200 and "_omitido" in eventos.json()[0]["args"]
+    assert client.get("/v1/admin/evidence", headers=adm).status_code == 200
+    assert client.get("/v1/admin/integrity", headers=adm).json()["valid"] is True
+
+
+async def test_19_dos_procesos_sobre_la_misma_carpeta_no_bifurcan_la_cadena(tmp_path):
+    """Al reiniciar con una llamada en espera, el proceso viejo seguia vivo y escribia con su cola obsoleta:
+    dos entradas con el mismo numero, cadena rota y un servidor que ya no volvia a arrancar."""
+    from aduana.motor.journal import JournalError
+    viejo = Aduana(Settings(data_dir=tmp_path))
+    await viejo.authorize(agent(viejo), "shell.exec", {"command": "git push"}, wait=False)
+    nuevo = Aduana(Settings(data_dir=tmp_path))  # el reinicio: otro proceso sobre los mismos datos
+    await nuevo.authorize(agent(nuevo), "shell.exec", {"command": "ls"})
+    with pytest.raises(JournalError, match="otro proceso"):
+        await viejo.authorize(agent(viejo), "shell.exec", {"command": "ls"})
+    await nuevo.authorize(agent(nuevo), "shell.exec", {"command": "ls -la"})  # el nuevo sigue escribiendo
+    assert nuevo.integrity()["valid"] is True
+    seqs = [e["seq"] for e in chain(nuevo)]
+    assert seqs == list(range(1, len(seqs) + 1))
+    Aduana(Settings(data_dir=tmp_path))  # y el siguiente reinicio arranca

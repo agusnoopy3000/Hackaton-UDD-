@@ -5,7 +5,7 @@ import re
 from dataclasses import dataclass
 from typing import Any, Literal
 
-from .canonical import KeyCollision, NormalizedArgs, canonical, normalize_args, omitted, sha256_hex
+from .canonical import KeyCollision, NormalizedArgs, canonical, normalize_args, omitted, sha256_hex, NotFinite
 from .journal import Journal
 from .policy import Policy
 
@@ -152,6 +152,10 @@ class Engine:
             return omitted(f"llaves que quedan iguales al normalizar: {exc}", raw_sha256=raw_hash), (
                 "DENY", "guard:schema",
                 f"Argumentos inválidos para '{tool}': dos llaves distintas quedan como '{exc}' al normalizar.")
+        except NotFinite as exc:
+            return omitted(f"numero no finito ({exc})", raw_sha256=raw_hash), (
+                "DENY", "guard:schema",
+                f"Argumentos inválidos para '{tool}': contienen un número infinito o NaN, que no existe en JSON.")
         verdict = self._decide(agent_id, tool, args)
         if verdict[1] == "guard:oversize":  # I4 sobre lo normalizado: NFKC también expande
             args = omitted("argumentos que superan el máximo al normalizar", raw_sha256=raw_hash)

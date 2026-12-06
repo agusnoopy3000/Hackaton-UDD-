@@ -135,6 +135,21 @@ rules:
 Con este archivo, `deny-credit-over-limit` aplica aunque `monto_uf` falte o venga como texto (I3),
 y `approve-any-credit-line` aplica siempre, así que una línea de crédito nunca sale sin un humano.
 
+### Reglas compartidas (`include`)
+
+Un bloque de reglas que usan varias policies vive en un solo archivo (un fragmento) y cada policy lo incorpora:
+
+```yaml
+include:
+  - file: fragments/hook_claude_code.yaml   # ruta relativa a la policy que lo incluye
+    agents: [fintech_01]                    # a quien aplican las reglas allow del fragmento
+```
+
+- Un fragmento tiene solo `actions` y `rules`, y sus reglas no llevan `agents`: los pone cada `include`, que debe nombrar al menos uno. Las reglas `deny` y `require_approval` del fragmento aplican a todos.
+- Una acción se declara en un solo lugar: si está en la policy y en el fragmento, la policy no carga. Lo mismo con un `id` de regla repetido.
+- El `policy_digest` se calcula sobre la policy ya expandida. Cambiar un fragmento cambia el digest de toda policy que lo incluye, y con eso dejan de valer las aprobaciones pedidas con las reglas anteriores (I8).
+- Un fragmento no incluye a otro.
+
 ### Campos de una regla
 
 | Campo | Obligatorio | Significado |
@@ -142,6 +157,7 @@ y `approve-any-credit-line` aplica siempre, así que una línea de crédito nunc
 | `id` | sí | Único; queda en la decisión y en la cadena |
 | `action` | sí | Una tool o lista; cada una debe estar en `actions` |
 | `effect` | sí | `allow`, `require_approval` o `deny` |
+| `reason` | no | Frase para personas. Reemplaza en el panel y en la cadena a la descripción automática de las condiciones |
 | `agents` | no | Lista de ids que existen en `agents.yaml`. Solo se admite en reglas `allow`, donde restringe a quién aplica. Una regla `deny` o `require_approval` aplica siempre a todos, así que ponerle `agents` es un error de carga |
 | `params` | no | Condiciones sobre los argumentos, todas en AND |
 
@@ -222,15 +238,14 @@ JSONL append-only. Cada línea:
 ```json
 {"seq": 7, "ts": "2026-12-06T03:10:22Z", "event": "approval_decided",
  "agent": "fintech_01", "tool": "payments.approve_credit_line",
- "action_digest": "…", "decision": "ALLOW", "rule_id": "approve-any-credit-line",
- "reason": "Aprobado por jefe_compliance", "approver": "jefe_compliance",
- "result_hash": null, "policy_digest": "…", "trace_id": "…",
- "prev_hash": "…", "entry_hash": "…", "sig": "…"}
+ "action_digest": "…", "approval_id": "apr_…", "approver": "jefe_compliance", "decision": "ALLOW",
+ "trace_id": "…", "prev_hash": "…", "entry_hash": "…", "sig": "…"}
 ```
 
 - `entry_hash = sha256(prev_hash + JSON canónico de la entrada sin entry_hash ni sig)`.
 - JSON canónico: `json.dumps(obj, sort_keys=True, separators=(",", ":"), ensure_ascii=False)`.
 - `decision` usa `"ALLOW" | "REQUIRE_APPROVAL" | "DENY"` en mayúsculas (la prueba de adulteración existente depende de eso).
+- Cada evento trae solo sus campos; los que no aplican se omiten en vez de escribirse como `null`.
 - Los argumentos no se guardan en claro: solo `action_digest` (los argumentos pueden traer datos personales).
 
 | `event` | Cuándo | Campos extra |
@@ -241,28 +256,44 @@ JSONL append-only. Cada línea:
 | `executed` | El conector respondió | `result_hash`, `cost`, `cache_hit` |
 | `authorized_external` | Se permitió una acción que ejecuta el agente fuera de la Aduana (capa del hook, sección 8) | `approval_id` si hubo aprobación |
 | `blocked` | Bloqueo fuera del motor (revocado, presupuesto, injection en la respuesta, error del conector) | `layer`, `reason` |
+| `approval_decision_ignored` | Alguien decidió sobre una solicitud que ya estaba resuelta o vencida; no cambia nada | `approval_id`, `approver`, `decision`, `state` |
+| `chain_started` | Primera entrada de una cadena que reemplaza a otra, iniciada con `ADUANA_NEW_CHAIN=1` | `previous_entries`, `previous_head` |
+| `agent_revoked`, `agent_restored` | Se revocó o se devolvió el acceso a un agente (solo cuando cambia el estado) | `actor` |
 
 **Firma.** Llave Ed25519 en `data/aduana_ed25519` (se crea al iniciar con permisos 0600; `ADUANA_SIGNING_KEY`
 permite guardarla fuera de `data/`). `sig = sign(entry_hash)` en base64. `/v1/admin/integrity` y
-`/v1/admin/evidence` incluyen la llave pública. `aduana-verify audit.log --pubkey KEY` comprueba cadena y firmas
-sin acceso al servidor.
+`/v1/admin/evidence` incluyen la llave pública y el `head` (el hash de la última entrada).
+`aduana-verify audit.log --pubkey KEY --head HASH` comprueba cadena, firmas y que el archivo llegue hasta ese
+`head`, sin acceso al servidor. Una línea con una llave JSON repetida no verifica.
 
 Qué detecta cada capa:
 
-| Manipulación | Hash | Firma |
-|---|---|---|
-| Cambiar, borrar o reordenar entradas | sí | sí |
-| Empalmar entradas de otra cadena | sí | sí |
-| Reescribir la cadena entera recalculando los hashes | no | sí |
-| Cortar las últimas entradas | no | no |
-| Reescribir la cadena teniendo la llave privada | no | no |
+| Manipulación | Hash | Firma | Ancla |
+|---|---|---|---|
+| Cambiar, borrar o reordenar entradas | sí | sí | |
+| Empalmar entradas de otra cadena | sí | sí | |
+| Reescribir la cadena entera recalculando los hashes | no | sí | |
+| Cortar las últimas entradas, o borrar el archivo | no | no | sí |
+| Reemplazar el archivo por otra cadena válida | no | no | sí |
+| Reescribir la cadena teniendo la llave privada y acceso a la base de datos | no | no | no |
 
-Las dos últimas filas son límites conocidos. Para cubrirlas hay que sacar algo del servidor: publicar
-periódicamente el último `entry_hash` en un lugar que el servidor no pueda reescribir, y guardar la llave
+**Ancla.** Una cadena solo apunta hacia atrás, así que por sí sola no nota que le cortaron el final. El servidor
+guarda el número y el hash de la última entrada en la base de datos (`Store.chain_head`) en cada escritura. Si el
+archivo no llega hasta ahí, `/v1/admin/integrity` responde `valid: false` y el servidor no arranca. Fuera del
+servidor, el equivalente es `--head`: quien recibió el `head` de un paquete de evidencia detecta un archivo recortado.
+
+La última fila es el límite conocido: el ancla vive en la misma máquina. Para cubrirlo hay que sacar algo del
+servidor: publicar periódicamente el `head` en un lugar que el servidor no pueda reescribir, y guardar la llave
 privada fuera de la máquina (HSM o servicio de firma).
 
-Si la cadena en disco no verifica al arrancar (fue editada, viene del motor anterior o se firmó con otra llave),
-el servidor no inicia y pide mover el archivo. Seguir escribiendo sobre una cadena rota la daría por buena.
+Si la cadena en disco no verifica al arrancar (fue editada, recortada, viene del motor anterior o se firmó con
+otra llave), el servidor no inicia. Seguir escribiendo sobre una cadena rota la daría por buena. Para empezar una cadena nueva
+a propósito se mueve el `audit.log` a otro lugar y se arranca una vez con `ADUANA_NEW_CHAIN=1`: la primera entrada,
+`chain_started`, dice cuántas entradas tenía la anterior y cuál era su `head`.
+
+**Un solo escritor.** Antes de agregar una entrada, el proceso toma un bloqueo del archivo y comprueba que la
+última entrada es la que él conoce. Si otro proceso escribió entretanto (por ejemplo, un servidor anterior que aún
+no termina de cerrarse tras un reinicio), se niega a escribir en vez de bifurcar la cadena.
 
 ### 5b. Estados de una aprobación
 
@@ -275,19 +306,31 @@ stateDiagram-v2
     [*] --> pendiente: REQUIRE_APPROVAL
     pendiente --> ejecutando: decide() toma la aprobación (I9)
     pendiente --> invalidada: revocan al agente
+    pendiente --> vencida: pasó approval_ttl_s, o venció la espera del hook (sección 8)
     ejecutando --> invalidada: la acción ya no coincide con la pedida (I8)
     ejecutando --> rechazado: el aprobador rechaza
     ejecutando --> aprobado: el aprobador aprueba, resultado guardado
     invalidada --> [*]
+    vencida --> [*]
     rechazado --> [*]
     aprobado --> [*]
 ```
+
+Decidir sobre una solicitud que ya salió de `pendiente` no cambia su estado: la respuesta trae
+`decision_ignorada: true` con el resultado que ya tenía, y queda un `approval_decision_ignored` en la cadena con
+quién lo intentó.
+
+**Aprobar tarde, en la capa 1.** Si el agente dejó de esperar (se desconectó o se agotó `ADUANA_APPROVAL_TIMEOUT`),
+la solicitud sigue `pendiente` hasta `approval_ttl_s` y aprobarla ejecuta la acción: el agente recoge el resultado
+con `aduana_check_approval`. Es a propósito, porque una persona puede tardar más que una llamada HTTP. En la capa
+del hook es distinto: nadie recoge el resultado después, así que al agotarse la espera la solicitud pasa a `vencida`.
 
 `aprobado` significa que una persona aprobó; el campo `resultado` dice qué pasó al ejecutar. Si el agente está
 revocado o sin presupuesto en ese momento, `_run` bloquea y el resultado queda como bloqueado.
 
 **I13. Revocar corta todo.** `Aduana.revoke` marca al agente e invalida sus aprobaciones `pendiente` en la misma
-transacción, deja un `blocked` por cada una en la cadena y despierta a las llamadas en pausa. Además `_run`,
+transacción, deja en la cadena un `agent_revoked` con quién lo hizo y un `blocked` por cada aprobación invalidada,
+y despierta a las llamadas en pausa. Devolver el acceso deja un `agent_restored`. Además `_run`,
 la única función que llama a un conector, consulta la revocación justo antes de ejecutar.
 
 Invariante que protege este diseño: no existe una entrada `executed` en la cadena para un agente que estaba
@@ -333,20 +376,20 @@ La Aduana controla al agente por dos vías. Usan la misma policy, el mismo motor
 
 ### Acciones solo-autorizar
 
-`shell.exec {command, cwd}`, `fs.write {path}` y `web.fetch {url}` viven en el catálogo `local` (`connectors/local.py`) con `authorize_only=True`:
+`shell.exec {command, cwd}`, `fs.write {path}`, `fs.read {path}` y `web.fetch {url}` viven en el catálogo `local` (`connectors/local.py`) con `authorize_only=True`:
 
 - No se ofrecen por MCP y `/v1/execute` las rechaza con 403. `_run` lanza un error si alguien intenta ejecutarlas.
 - `/v1/authorize` recorre lo mismo que `execute` hasta la decisión: revocación, guards (tamaño, normalización, schema estricto), reglas, filtro de secretos en los argumentos, y la entrada `authorize` en la cadena.
 - `ALLOW` escribe `authorized_external`. `REQUIRE_APPROVAL` usa la cola normal de aprobaciones; al aprobar, `decide` escribe `approval_decided` y `authorized_external` y **no llama a `_run`**. Si nadie decide dentro de `ADUANA_HOOK_APPROVAL_TIMEOUT`, la solicitud pasa a `vencida` y ya no se puede aprobar: el agente recibió una negativa, y una aprobación tardía dejaría evidencia de un permiso que nadie usó.
-- **I5b también aquí.** `fs.write.path` se lleva a ruta absoluta y resuelta (`os.path.realpath`) antes de evaluar, y esa ruta resuelta es la que se evalúa, se guarda y se muestra. El hook la resuelve en la máquina del agente, que es la que conoce su directorio de trabajo y sus enlaces; el servidor repite la resolución y niega una ruta relativa en vez de adivinar contra qué directorio resolverla.
+- **I5b también aquí.** La ruta de `fs.write` y `fs.read` se lleva a ruta absoluta y resuelta (`os.path.realpath`) antes de evaluar, y esa ruta resuelta es la que se evalúa, se guarda y se muestra. El hook la resuelve en la máquina del agente, que es la que conoce su directorio de trabajo y sus enlaces; el servidor repite la resolución y niega una ruta relativa en vez de adivinar contra qué directorio resolverla.
 - A `/v1/authorize` se entra con el token del agente, nunca con la credencial de servicio.
 
 ### Lo que la capa 2 no garantiza
 
-1. **Se puede quitar.** Las reglas niegan que el agente escriba en `.claude/settings*.json`, `engine/hooks`, `engine/policies` y `engine/data`, por archivo y por shell. Pero un usuario con acceso a la máquina puede borrar el hook, y Claude Code admite otras fuentes de configuración. Para que el usuario no pueda quitarlo, el hook debe ir en la configuración administrada de la organización.
+1. **Se puede quitar.** Las reglas niegan que el agente lea o escriba `.claude/settings*.json`, `engine/hooks`, `engine/policies` y `engine/data`, por archivo y por shell. Pero un usuario con acceso a la máquina puede borrar el hook, y Claude Code admite otras fuentes de configuración. Para que el usuario no pueda quitarlo, el hook debe ir en la configuración administrada de la organización.
 2. **Las reglas de shell comparan texto.** `rm -rf` se niega; el mismo efecto escrito con variables, en base64, dentro de un script que el agente creó antes, o con otra herramienta (`find -delete`, `python -c`) no calza con el patrón. La lista de reglas frena lo evidente y deja rastro; no demuestra que algo sea imposible.
 3. **No es un sandbox.** Un comando permitido puede hacer más de lo que su texto sugiere. Si se necesita contención real, el agente debe correr en un contenedor o una VM sin acceso a los secretos, y la Aduana se suma a eso, no lo reemplaza.
-4. **Solo cubre lo que el hook traduce.** `Read`, `Grep`, `Glob` y los subagentes no se consultan por defecto. Leer un `.env` con `Read` no pasa por la Aduana; con `cat` sí.
+4. **Solo cubre lo que el hook traduce.** `Glob`, `WebSearch` y los subagentes no se consultan por defecto. `Read` y `Grep` sí, como `fs.read`, pero `Grep` se evalúa por el archivo o carpeta donde busca: una búsqueda sobre una carpeta permitida puede mostrar líneas de un `.env` que esté dentro.
 5. **Autorizar no es ejecutar.** `authorized_external` prueba que la Aduana dijo que sí a esa acción exacta (por su `action_digest`), no que el agente la haya ejecutado ni con qué resultado.
 6. **Si el servidor corre en otra máquina**, la resolución de rutas del servidor no ve los enlaces del agente y la protección depende de la que hace el hook.
 

@@ -21,6 +21,8 @@ class Settings:
     # Perfil de cliente: carpeta policies/packs/<pack> con agents.yaml + policy.yaml + connectors.yaml (+ plays.yaml).
     pack: str = field(default_factory=lambda: os.getenv("ADUANA_PACK", ""))
     demo: bool = field(default_factory=lambda: os.getenv("ADUANA_DEMO") == "1")  # habilita reset/alterar-log del panel
+    # Empezar una cadena de evidencia nueva a proposito (el audit.log anterior ya se movio a otro lugar).
+    new_chain: bool = field(default_factory=lambda: os.getenv("ADUANA_NEW_CHAIN", "") == "1")
     approval_ttl_s: float = field(default_factory=lambda: float(os.getenv("ADUANA_APPROVAL_TTL", "600")))
     approval_timeout_s: float = field(default_factory=lambda: float(os.getenv("ADUANA_APPROVAL_TIMEOUT", "120")))
     # Espera maxima de /v1/authorize por una aprobacion humana. Debe ser menor que el timeout del hook en settings.json.

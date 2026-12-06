@@ -16,7 +16,7 @@ class NotCanonical(ValueError):
 
 
 def canonical_path(args: dict[str, Any]) -> dict[str, Any]:
-    """fs.write.path -> ruta absoluta y resuelta, ANTES de evaluar: `..`, `~` y los symlinks no esquivan una regla.
+    """fs.write.path y fs.read.path -> ruta absoluta y resuelta, ANTES de evaluar: `..`, `~` y los symlinks no esquivan una regla.
 
     Una ruta relativa se rechaza: solo quien la escribe (el hook, que conoce el cwd del agente) sabe contra que
     directorio resolverla. Lo que devuelve esta funcion es lo que se evalua, se guarda y se muestra.
@@ -27,7 +27,10 @@ def canonical_path(args: dict[str, Any]) -> dict[str, Any]:
     path = os.path.expanduser(path)
     if not os.path.isabs(path):
         raise NotCanonical("'path' debe ser una ruta absoluta (el hook la resuelve contra el cwd del agente)")
-    return {**args, "path": os.path.realpath(path)}
+    try:
+        return {**args, "path": os.path.realpath(path)}
+    except ValueError as exc:  # p. ej. un byte nulo: el sistema operativo no puede resolverla
+        raise NotCanonical("'path' no es una ruta que el sistema pueda resolver") from exc
 
 
 TOOLS = [
@@ -35,6 +38,9 @@ TOOLS = [
              {"type": "object", "properties": {"command": {"type": "string"}, "cwd": {"type": "string"}},
               "required": ["command"]}, authorize_only=True),
     ToolSpec("fs.write", "Archivo que el agente quiere crear o modificar en su maquina.",
+             {"type": "object", "properties": {"path": {"type": "string"}}, "required": ["path"]},
+             authorize_only=True, canonicalize=canonical_path),
+    ToolSpec("fs.read", "Archivo o carpeta que el agente quiere leer o revisar en su maquina.",
              {"type": "object", "properties": {"path": {"type": "string"}}, "required": ["path"]},
              authorize_only=True, canonicalize=canonical_path),
     ToolSpec("web.fetch", "URL que el agente quiere leer con su propio cliente web.",

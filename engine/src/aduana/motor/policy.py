@@ -106,6 +106,59 @@ class _PolicyModel(_Strict):
         return self
 
 
+class _IncludeModel(_Strict):
+    file: str = Field(min_length=1)
+    agents: list[str] = Field(min_length=1)
+
+
+class _FragmentModel(_Strict):
+    """Bloque de reglas que varias policies comparten. No nombra agentes: los pone cada policy al incluirlo."""
+    actions: list[str] = Field(min_length=1)
+    rules: list[_RuleModel] = Field(min_length=1)
+
+    @model_validator(mode="after")
+    def _sin_agentes(self) -> "_FragmentModel":
+        for r in self.rules:
+            if r.agents is not None:
+                raise ValueError(f"regla {r.id}: un fragmento no lleva 'agents'. Los agentes de sus reglas allow "
+                                 "se declaran en el 'include' de cada policy que lo usa")
+        return self
+
+
+def _expand_includes(raw: Any, base: Path) -> Any:
+    """Devuelve la policy con sus fragmentos ya incorporados y sin la clave 'include'. El digest se calcula sobre
+    este resultado: cambiar un fragmento cambia el digest de toda policy que lo incluye."""
+    if not isinstance(raw, dict) or "include" not in raw:
+        return raw
+    out = {k: v for k, v in raw.items() if k != "include"}
+    actions, rules = list(out.get("actions") or []), list(out.get("rules") or [])
+    includes = raw["include"]
+    if not isinstance(includes, list) or not includes:
+        raise PolicyError("policy inválida: 'include' debe ser una lista con al menos un {file, agents}")
+    for i, item in enumerate(includes):
+        try:
+            inc = _IncludeModel.model_validate(item)
+        except ValidationError as exc:
+            raise PolicyError(f"policy inválida: include.{i}: {_explain(exc)}") from exc
+        path = base / inc.file
+        try:
+            frag_raw = yaml.safe_load(path.read_text(encoding="utf-8"))
+        except OSError as exc:
+            raise PolicyError(f"policy inválida: include.{i}: no se puede leer el fragmento {path} "
+                              "(la ruta es relativa al archivo que lo incluye)") from exc
+        try:
+            _FragmentModel.model_validate(frag_raw)
+        except ValidationError as exc:
+            raise PolicyError(f"fragmento inválido {path}: {_explain(exc)}") from exc
+        for a in frag_raw["actions"]:
+            if a in actions:
+                raise PolicyError(f"policy inválida: include.{i}: la acción {a!r} ya está declarada. Una acción se "
+                                  f"declara en un solo lugar: quítala de la policy o del fragmento {path}")
+            actions.append(a)
+        rules += [{**r, "agents": list(inc.agents)} if r["effect"] == "allow" else r for r in frag_raw["rules"]]
+    return {**out, "actions": actions, "rules": rules}
+
+
 def _explain(exc: ValidationError) -> str:
     out = []
     for e in exc.errors():
@@ -189,10 +242,13 @@ class Policy:
     @classmethod
     def load(cls, path: str | Path) -> "Policy":
         raw = yaml.safe_load(Path(path).read_text(encoding="utf-8"))
-        return cls.from_dict(raw)
+        return cls.from_dict(_expand_includes(raw, Path(path).parent))
 
     @classmethod
     def from_dict(cls, raw: dict[str, Any]) -> "Policy":
+        if isinstance(raw, dict) and "include" in raw:
+            raise PolicyError("policy inválida: 'include' se resuelve contra el archivo que lo contiene; "
+                              "carga la policy con Policy.load(ruta)")
         try:
             m = _PolicyModel.model_validate(raw)
         except ValidationError as exc:
@@ -210,6 +266,10 @@ class Policy:
     def agent_ids(self) -> frozenset[str]:
         """Agentes que la policy nombra: deben existir en agents.yaml."""
         return frozenset(a for r in self.rules for a in r.agents)
+
+    def reason_of(self, rule_id: str) -> str:
+        """Frase para humanos de una regla, o "" si no la tiene (o si rule_id no es una regla: guards, default_deny)."""
+        return next((r.reason for r in self.rules if r.id == rule_id), "")
 
     def rules_for(self, action: str) -> list[Rule]:
         return [r for r in self.rules if action in r.actions]

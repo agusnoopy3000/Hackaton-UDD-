@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Hook PreToolUse de Claude Code: pregunta a la Aduana antes de que el agente use sus herramientas propias.
 
-Bash, Write, Edit y WebFetch no pasan por el gateway MCP. Este hook las lleva a POST /v1/authorize, que usa la
+Bash, Write, Edit, Read, Grep y WebFetch no pasan por el gateway MCP. Este hook las lleva a POST /v1/authorize, que usa la
 misma policy, el mismo motor y la misma cadena de evidencia que las herramientas de la Aduana.
 
 Solo biblioteca estandar: funciona con cualquier Python 3. Instalacion: engine/hooks/settings.example.json.
@@ -14,7 +14,7 @@ Variables de entorno:
   ADUANA_HOOK_ON_ALLOW      que responder cuando la Aduana permite:
                               allow        (por defecto) Claude Code ejecuta sin pedir confirmacion al usuario
                               passthrough  no opina: sigue el flujo de permisos normal de Claude Code
-  ADUANA_HOOK_OTHER_TOOLS   herramientas que este hook no sabe traducir (Read, Grep, Agent...):
+  ADUANA_HOOK_OTHER_TOOLS   herramientas que este hook no sabe traducir (Glob, Agent, WebSearch...):
                               allow  (por defecto) no opina: sigue el flujo de permisos normal de Claude Code
                               deny   se niegan
 
@@ -32,7 +32,7 @@ import urllib.error
 import urllib.request
 
 UNAVAILABLE = "Aduana no disponible: acción bloqueada"
-FILE_TOOLS = {"Write": "file_path", "Edit": "file_path", "MultiEdit": "file_path", "NotebookEdit": "notebook_path"}
+WRITE_TOOLS = {"Write": "file_path", "Edit": "file_path", "MultiEdit": "file_path", "NotebookEdit": "notebook_path"}
 
 
 def answer(decision, reason):
@@ -65,8 +65,12 @@ def to_action(event):
         if cwd:
             args["cwd"] = cwd
         return "shell.exec", args
-    if name in FILE_TOOLS:
-        return "fs.write", {"path": resolve_path(inp[FILE_TOOLS[name]], cwd)}
+    if name in WRITE_TOOLS:
+        return "fs.write", {"path": resolve_path(inp[WRITE_TOOLS[name]], cwd)}
+    if name == "Read":
+        return "fs.read", {"path": resolve_path(inp["file_path"], cwd)}
+    if name == "Grep":  # 'path' es opcional: sin el, se busca en el directorio de trabajo
+        return "fs.read", {"path": resolve_path(inp.get("path") or ".", cwd)}
     if name == "WebFetch":
         return "web.fetch", {"url": inp["url"]}
     return None

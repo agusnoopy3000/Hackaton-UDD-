@@ -56,6 +56,11 @@ class Registry:
                                     "con dos iguales no se sabría quién llama.")
             tokens.add(h)
             self.agents[a.id] = Agent(a.id, a.name, h, a.budget)
+        self._token_hashes = frozenset(tokens)
+
+    def is_token(self, word: str) -> bool:
+        """True si `word` es exactamente el token de un agente registrado. Solo se guardan hashes."""
+        return hash_token(word) in self._token_hashes
 
     def authenticate(self, token: str | None) -> Agent | None:
         if not token:

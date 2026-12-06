@@ -24,6 +24,7 @@ CREATE TABLE IF NOT EXISTS aprobaciones (
   id TEXT PRIMARY KEY, agente TEXT, herramienta TEXT, args TEXT, trace_id TEXT, authorization_id TEXT,
   estado TEXT, aprobador TEXT, creada TEXT, resuelta TEXT, resultado TEXT, action_digest TEXT);
 CREATE TABLE IF NOT EXISTS revocados (agente TEXT PRIMARY KEY);
+CREATE TABLE IF NOT EXISTS cadena (id INTEGER PRIMARY KEY CHECK (id = 1), seq INTEGER, hash TEXT);
 CREATE TABLE IF NOT EXISTS usuarios (email TEXT PRIMARY KEY, totp_secret TEXT, enrolled INTEGER DEFAULT 0,
   last_login_step INTEGER DEFAULT 0, last_stepup_step INTEGER DEFAULT 0, backup TEXT);
 CREATE TABLE IF NOT EXISTS sesiones (sid_hash TEXT PRIMARY KEY, email TEXT, expira REAL);
@@ -135,8 +136,18 @@ class Store:
             self._db.commit()
             return [r["id"] for r in rows]
 
-    def restore(self, agent: str) -> None:
-        self._q("DELETE FROM revocados WHERE agente=?", (agent,))
+    def restore(self, agent: str) -> bool:
+        """True si el agente estaba revocado."""
+        return self._exec("DELETE FROM revocados WHERE agente=?", (agent,)) == 1
+
+    # --- ancla de la cadena de evidencia (motor.journal.Anchor) ---
+    def chain_head(self) -> tuple[int, str] | None:
+        rows = self._q("SELECT seq, hash FROM cadena WHERE id = 1")
+        return (int(rows[0]["seq"]), str(rows[0]["hash"])) if rows else None
+
+    def set_chain_head(self, seq: int, entry_hash: str) -> None:
+        self._q("INSERT INTO cadena (id, seq, hash) VALUES (1, ?, ?) "
+                "ON CONFLICT(id) DO UPDATE SET seq = excluded.seq, hash = excluded.hash", (seq, entry_hash))
 
     def is_revoked(self, agent: str) -> bool:
         return bool(self._q("SELECT 1 FROM revocados WHERE agente=?", (agent,)))

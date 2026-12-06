@@ -6,10 +6,10 @@ from __future__ import annotations
 
 import re
 import unicodedata
-from typing import Any
+from typing import Any, Callable
 
 SECRET_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
-    ("API_KEY", re.compile(r"\b(croma_live_[A-Za-z0-9]{10,}|fc-[A-Za-z0-9]{16,}|sk_(?:live|test)_[A-Za-z0-9]{10,}|sk-ant-[A-Za-z0-9_\-]{16,}|ghp_[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{16}|aduana_[a-z0-9_]{6,})\b")),
+    ("API_KEY", re.compile(r"\b(croma_live_[A-Za-z0-9]{10,}|fc-[A-Za-z0-9]{16,}|sk_(?:live|test)_[A-Za-z0-9]{10,}|sk-ant-[A-Za-z0-9_\-]{16,}|ghp_[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{16})\b")),
     ("DB_URI", re.compile(r"(?i)\b(postgres(?:ql)?|mysql|mongodb(?:\+srv)?|redis)://[^:\s\"']+:[^@\s\"']+@[^\s\"']+")),
     ("JWT", re.compile(r"\beyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b")),
     ("PRIVATE_KEY", re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----")),
@@ -48,9 +48,22 @@ def _is_card(raw: str) -> bool:
     return bool(re.search(r"[ -]", raw.strip())) or bool(_BRAND.match(digits))
 
 
-def find_secrets(text: str) -> list[str]:
+IsToken = Callable[[str], bool]
+# Candidatos a token: se prueban con y sin guion para que "x-<token>" o "<token>-y" no lo escondan.
+_WORDS = (re.compile(r"[A-Za-z0-9_\-]{6,}"), re.compile(r"[A-Za-z0-9_]{6,}"))
+
+
+def _has_token(text: str, is_token: IsToken | None) -> bool:
+    return bool(is_token) and any(is_token(w) for pat in _WORDS for w in pat.findall(text))
+
+
+def find_secrets(text: str, is_token: IsToken | None = None) -> list[str]:
+    """`is_token` dice si una palabra es el token de un agente registrado (Registry.is_token). Antes se usaba un
+    patron por forma (aduana_...), que marcaba como llave nombres de archivos y de herramientas."""
     text = normalize(text)
     found = [label for label, pat in SECRET_PATTERNS if pat.search(text)]
+    if _has_token(text, is_token):
+        found.append("AGENT_TOKEN")
     for m in CARD.finditer(text):
         if _is_card(m.group(0)):
             found.append("CARD_NUMBER")
@@ -58,9 +71,12 @@ def find_secrets(text: str) -> list[str]:
     return found
 
 
-def redact(text: str, cards: bool = True) -> str:
+def redact(text: str, cards: bool = True, is_token: IsToken | None = None) -> str:
     for label, pat in SECRET_PATTERNS:
         text = pat.sub(f"[REDACTED:{label}]", text)
+    if is_token:
+        for pat in _WORDS:
+            text = pat.sub(lambda m: "[REDACTED:AGENT_TOKEN]" if is_token(m.group(0)) else m.group(0), text)
     if not cards:
         return text
 
@@ -70,13 +86,13 @@ def redact(text: str, cards: bool = True) -> str:
     return CARD.sub(card, text)
 
 
-def redact_obj(obj: Any) -> Any:
+def redact_obj(obj: Any, is_token: IsToken | None = None) -> Any:
     if isinstance(obj, str):
-        return redact(obj)
+        return redact(obj, is_token=is_token)
     if isinstance(obj, dict):
-        return {k: redact_obj(v) for k, v in obj.items()}
+        return {k: redact_obj(v, is_token) for k, v in obj.items()}
     if isinstance(obj, list):
-        return [redact_obj(v) for v in obj]
+        return [redact_obj(v, is_token) for v in obj]
     return obj
 
 

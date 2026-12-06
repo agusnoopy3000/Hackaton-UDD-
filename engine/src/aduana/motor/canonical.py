@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import unicodedata
 from typing import Any
 
@@ -11,6 +12,10 @@ _MINT = object()  # solo este módulo puede construir NormalizedArgs
 
 class KeyCollision(ValueError):
     """Dos llaves distintas quedan iguales al normalizar: no se puede saber cuál valor quiso enviar el agente."""
+
+
+class NotFinite(ValueError):
+    """Un numero infinito o NaN: no existe en JSON, asi que no se puede guardar, firmar ni mostrar."""
 
 
 class NormalizedArgs(dict):
@@ -61,11 +66,14 @@ def _normalize(value: Any) -> Any:
         return out
     if isinstance(value, list):
         return [_normalize(v) for v in value]
+    if isinstance(value, float) and not math.isfinite(value):
+        raise NotFinite(repr(value))
     return value
 
 
 def normalize_args(raw: dict[str, Any]) -> NormalizedArgs:
-    """Normaliza strings y llaves en todos los niveles. Lanza KeyCollision si dos llaves colapsan en una."""
+    """Normaliza strings y llaves en todos los niveles. Lanza KeyCollision si dos llaves colapsan en una y
+    NotFinite si hay un numero infinito o NaN: unos NormalizedArgs siempre se pueden escribir como JSON."""
     return NormalizedArgs(_normalize(raw), _MINT)
 
 

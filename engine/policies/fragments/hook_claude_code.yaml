@@ -1,0 +1,157 @@
+# Capa 2: reglas para las herramientas propias del agente (hook de Claude Code, POST /v1/authorize).
+# Un solo lugar para todas las policies. Cada policy lo incorpora y dice a que agentes aplican las reglas allow:
+#
+#   include:
+#     - file: fragments/hook_claude_code.yaml     # ruta relativa a la policy que lo incluye
+#       agents: [mi_agente]
+#
+# Las reglas deny y require_approval aplican a todos los agentes.
+# La Aduana solo AUTORIZA estas acciones; las ejecuta el agente. Las reglas miran texto: frenan lo evidente y dejan
+# evidencia, pero un comando se puede escribir de muchas formas. Alcance honesto en docs/MOTOR_SPEC.md, seccion 8.
+actions:
+  - shell.exec
+  - fs.write
+  - fs.read
+  - web.fetch
+
+rules:
+  # --- deny: shell ---
+  - id: deny-shell-borrado-recursivo
+    reason: "Borrado recursivo y forzado (rm -rf): no se permite."
+    action: shell.exec
+    effect: deny
+    params:
+      - {field: command, op: matches, value: '(?i)\brm\b(?=[^|;&\n]*\s(-[a-z]*r[a-z]*\b|--recursive\b))(?=[^|;&\n]*\s(-[a-z]*f[a-z]*\b|--force\b))'}
+
+  - id: deny-shell-envio-de-datos
+    reason: "El comando envía datos a un servidor externo con curl o wget."
+    action: shell.exec
+    effect: deny
+    params:
+      - {field: command, op: matches, value: '\b(?i:curl|wget)\b[^|;&\n]*\s(-[a-zA-Z]*[dFT]|--data|--form|--upload-file|--post-data|--post-file|--body-data|--body-file|--json\b|(-X\s*|--request[ =]|--method[ =])(?i:POST|PUT|PATCH|DELETE))'}
+
+  - id: deny-shell-descarga-y-ejecuta
+    reason: "El comando descarga un script y lo ejecuta directamente."
+    action: shell.exec
+    effect: deny
+    params:
+      - {field: command, op: matches, value: '\b(?i:curl|wget)\b[^\n]*\|\s*(sudo\s+)?((ba|z|da|k|fi)?sh|python[0-9.]*|node|perl|ruby)\b'}
+
+  - id: deny-shell-secretos
+    reason: "El comando toca archivos de secretos (.env, llaves SSH, credenciales)."
+    action: shell.exec
+    effect: deny
+    params:
+      - {field: command, op: matches, value: '(?i)(^|[^\w.])\.env(?!\.(example|sample|template)\b)\b|\.ssh\b|\bid_(rsa|ed25519|ecdsa|dsa)\b|credentials?\b|\.aws\b|\.netrc\b|aduana_ed25519'}
+
+  # El agente no puede apagar su propio control: ni el hook, ni su configuracion, ni la policy, ni la evidencia.
+  - id: deny-shell-toca-el-control
+    reason: "El comando toca el hook, su configuración, la policy o la evidencia de la Aduana."
+    action: shell.exec
+    effect: deny
+    params:
+      - {field: command, op: matches, value: '(?i)\.claude\b[\s\S]*settings|settings[\s\S]*\.claude\b|engine/(hooks|policies|data)\b|aduana_pretooluse'}
+
+  # --- deny: archivos (la ruta llega absoluta y sin symlinks: ver connectors/local.py) ---
+  - id: deny-fs-secretos
+    reason: "No se escriben archivos de secretos (.env, ~/.ssh, credenciales)."
+    action: fs.write
+    effect: deny
+    params:
+      - {field: path, op: matches, value: '(?i)/\.ssh(/|$)|/\.env(\.[^/]*)?$|/\.aws(/|$)|/\.netrc$'}
+
+  - id: deny-fs-toca-el-control
+    reason: "No se modifica el hook, su configuración, la policy ni la evidencia de la Aduana."
+    action: fs.write
+    effect: deny
+    params:
+      - {field: path, op: matches, value: '(?i)/\.claude/settings[^/]*\.json$|/engine/(hooks|policies|data)(/|$)'}
+
+  # Leer con la herramienta Read o Grep se trata igual que `cat` por shell. Los ejemplos (.env.example) si se leen.
+  # engine/policies y engine/data guardan los tokens de los agentes y la llave que firma la evidencia. El hook y su
+  # configuracion se protegen igual que en escritura: lo que el agente no puede tocar, tampoco lo inspecciona.
+  - id: deny-fs-lee-secretos
+    reason: "No se leen archivos de secretos (.env, llaves SSH, credenciales) ni el control de la Aduana (hook, su configuración, policy y datos)."
+    action: fs.read
+    effect: deny
+    params:
+      - {field: path, op: matches, value: '(?i)/\.ssh(/|$)|/\.env(?!\.(example|sample|template)$)(\.[^/]*)?$|/\.aws(/|$)|/\.netrc$|/credentials(\.[^/]*)?$|/\.claude/settings[^/]*\.json$|/engine/(hooks|policies|data)(/|$)|aduana_ed25519'}
+
+  # --- require_approval: shell ---
+  - id: approve-shell-git-push
+    reason: "Publicar cambios con git push lo aprueba una persona."
+    action: shell.exec
+    effect: require_approval
+    params:
+      - {field: command, op: matches, value: '(?i)\bgit\b[^|;&\n]*\bpush\b'}
+
+  - id: approve-shell-despliegue
+    reason: "Un despliegue lo aprueba una persona."
+    action: shell.exec
+    effect: require_approval
+    params:
+      - {field: command, op: matches, value: '(?i)\bdeploy|\b(terraform\s+(apply|destroy)|kubectl\s+(apply|delete|rollout|scale)|helm\s+(install|upgrade|uninstall)|docker\s+push|(npm|pnpm|yarn)\s+publish|pulumi\s+up)\b'}
+
+  - id: approve-shell-instala-paquetes
+    reason: "Instalar paquetes lo aprueba una persona."
+    action: shell.exec
+    effect: require_approval
+    params:
+      - {field: command, op: matches, value: '(?i)\b((npm|pnpm|yarn|bun)\s+(i|install|add|ci)|pip[0-9.]*\s+install|uv\s+(add|sync|pip\s+install)|(brew|apt|apt-get|yum|dnf|apk|pacman|gem|cargo|go)\s+(install|add|get)|npx|pipx|uvx)\b'}
+
+  # --- allow: los agentes los pone el 'include' de cada policy ---
+  - id: allow-hook-shell
+    action: shell.exec
+    effect: allow
+
+  - id: allow-hook-archivos
+    action: fs.write
+    effect: allow
+
+  - id: allow-hook-lectura
+    action: fs.read
+    effect: allow
+
+  # Lista blanca de dominios para WebFetch. El prefijo termina en "/" para que "docs.claude.com.atacante.example"
+  # o "docs.claude.com@atacante.example" no calcen. Todo lo demas cae en default-deny.
+  - id: allow-hook-web-code-claude-com
+    action: web.fetch
+    effect: allow
+    params:
+      - {field: url, op: prefix, value: 'https://code.claude.com/'}
+
+  - id: allow-hook-web-docs-claude-com
+    action: web.fetch
+    effect: allow
+    params:
+      - {field: url, op: prefix, value: 'https://docs.claude.com/'}
+
+  - id: allow-hook-web-github-com
+    action: web.fetch
+    effect: allow
+    params:
+      - {field: url, op: prefix, value: 'https://github.com/'}
+
+  - id: allow-hook-web-raw-githubusercontent-com
+    action: web.fetch
+    effect: allow
+    params:
+      - {field: url, op: prefix, value: 'https://raw.githubusercontent.com/'}
+
+  - id: allow-hook-web-www-cmfchile-cl
+    action: web.fetch
+    effect: allow
+    params:
+      - {field: url, op: prefix, value: 'https://www.cmfchile.cl/'}
+
+  - id: allow-hook-web-www-bcn-cl
+    action: web.fetch
+    effect: allow
+    params:
+      - {field: url, op: prefix, value: 'https://www.bcn.cl/'}
+
+  - id: allow-hook-web-www-bcentral-cl
+    action: web.fetch
+    effect: allow
+    params:
+      - {field: url, op: prefix, value: 'https://www.bcentral.cl/'}
