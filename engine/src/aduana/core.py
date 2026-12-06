@@ -229,6 +229,8 @@ class Aduana:
             return Outcome("blocked", "block", reason, trace_id=trace_id, authorization_id=auth_id)
 
         if decision == "REQUIRE_APPROVAL":
+            if need:  # texto para el operador (la marca interna de la politica generada no debe verse)
+                reason = "La politica de este agente exige aprobacion humana para esta accion."
             return await self._request_approval(agent, tool_id, args, reason, trace_id, auth_id, wait)
 
         return await self._run(agent, tool_id, args, trace_id, auth_id)

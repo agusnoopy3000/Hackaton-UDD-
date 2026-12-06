@@ -95,3 +95,10 @@ async def test_la_llave_de_terceros_no_llega_al_agente(aduana, monkeypatch):
     a = agent(aduana, "fintech_01")
     out = await aduana.execute(a, "croma.cmf_sanctions_search", {"query": "banco"})
     assert "SECRETO123456" not in out.content and "SECRETO123456" not in str(out.as_dict())
+
+
+async def test_motivo_de_aprobacion_es_legible(aduana):
+    a = agent(aduana, "fintech_01")
+    await aduana.execute(a, "payments.approve_credit_line", {"cliente": "ACME", "monto_uf": 1500}, wait=False)
+    motivo = aduana.events_last()["motivo"]
+    assert "REDACTED" not in motivo and "aprobacion humana" in motivo
