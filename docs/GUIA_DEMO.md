@@ -46,6 +46,8 @@ Todo se corre desde `engine/`. Con `--offline` no se gastan créditos de Croma.
 ## 5. Antes de congelar
 Dos ensayos cronometrados. No tocar: `policies/`, tokens, `.env`. Las aprobaciones vencen a los 10 min (`ADUANA_APPROVAL_TTL`).
 
+> Para integrar la herramienta en una empresa real: `docs/INTEGRACION_CLIENTE.md`.
+
 ## Demo "sin Croma": otros clientes (mismo producto, otra empresa)
 Sirve para responder "¿y si mi empresa no usa Croma?". Cada perfil trae sus jugadas verde, roja y amarilla.
 

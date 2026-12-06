@@ -75,6 +75,8 @@ conector (llave de la bóveda) → filtro anti-injection + DLP + tope de tamaño
 | `store.py` | SQLite: eventos, caché, presupuesto, aprobaciones |
 | `schemas.py` | **Contrato del evento** que consume el panel |
 
+> Integración paso a paso para un cliente: [`docs/INTEGRACION_CLIENTE.md`](../docs/INTEGRACION_CLIENTE.md)
+
 ## Más allá de Croma: perfiles de cliente y conectores propios
 La aduana es un guardia delante de **cualquier** herramienta que un agente pueda llamar; Croma es solo una fuente de datos de ejemplo.
 `ADUANA_PACK=<perfil>` carga `policies/packs/<perfil>/` (agents.yaml + connectors.yaml + plays.yaml). Sin la variable corre la demo bancaria.

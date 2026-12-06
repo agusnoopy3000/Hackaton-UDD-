@@ -1,0 +1,118 @@
+# Integrar la Aduana para Agentes en tu empresa
+
+Guía para el equipo de TI y de compliance. La aduana se pone **entre tus agentes de IA y tus herramientas**: el agente cambia solo la URL y su token; todo lo demás (qué puede usar, topes, aprobaciones, llaves, evidencia) lo defines tú en archivos de configuración, sin programar.
+
+```
+ Agente de IA ──(MCP o REST, token propio)──►  ADUANA  ──(llave en la bóveda)──►  Tus herramientas
+ (Claude, GPT, …)                              │  default-deny · esquema estricto · topes · DLP · anti-injection
+                                               │  aprobación humana (pausa real) · caché y presupuesto
+                                               ▼
+                              Panel (operadores con correo + código) · Caja negra verificable
+```
+
+## Qué cambia para cada equipo
+| Equipo | Qué hace | Qué cambia |
+| --- | --- | --- |
+| IA / desarrollo | Apunta el agente a la aduana | Solo la URL (`/mcp`) y el token. No ve llaves de terceros |
+| TI | Instala, conecta herramientas, opera | Dos archivos de configuración y una variable por llave |
+| Compliance / riesgo | Define reglas y aprueba lo sensible | Escribe las políticas y decide en el panel con su código |
+| Auditoría | Revisa y verifica | Rol de solo lectura; exporta la evidencia firmada |
+
+## Flujo de adopción (≈ 1 semana)
+Cada etapa tiene un criterio de "listo". No avances si no se cumple.
+
+### Etapa 0 · Inventario (medio día)
+Lista (1) los agentes que existen o planeas, (2) las herramientas que pueden llamar y (3) cuáles son **sensibles** (mueven dinero, escriben datos, envían correo, leen datos personales). Para cada herramienta sensible decide: ¿tope?, ¿texto prohibido?, ¿aprobación de una persona, siempre o sobre un umbral?
+**Listo cuando:** tienes una tabla agente → herramientas → regla.
+
+### Etapa 1 · Instalar y levantar (1 hora)
+```bash
+git clone <repo> && cd engine
+uv sync --all-groups && (cd panel && npm install)
+scripts/demo_up.sh --offline --pack=soporte     # prueba con datos de ejemplo, sin llaves ni red
+```
+**Listo cuando:** abres `http://127.0.0.1:5173`, ves el panel y `uv run pytest -q` pasa.
+
+### Etapa 2 · Conectar tus herramientas (`policies/connectors.yaml`)
+Copia un perfil de `policies/packs/*` como plantilla y reemplaza los conectores simulados. Hay tres tipos:
+```yaml
+connectors:
+  - name: crm                      # minúsculas y dígitos
+    type: mcp_proxy                # cualquier servidor MCP que ya tengas
+    url: https://mcp.tu-crm.cl/mcp
+    secret_env: CRM_TOKEN          # NOMBRE de la variable con la llave (la llave nunca va en el archivo)
+    tools:
+      - {name: get_customer, cost: 1, ttl: 300, free_text: [query]}   # solo estas tools existen para la aduana
+  - name: erp
+    type: http                     # API REST sin MCP
+    base_url: https://erp.tu-empresa.cl/api
+    secret_env: ERP_KEY
+    tools:
+      - name: get_invoice
+        method: GET
+        path: /invoices/{id}       # los parámetros de ruta se escapan
+        schema: {type: object, properties: {id: {type: string}}, required: [id]}
+```
+Declara por herramienta: `cost` (créditos o costo por llamada), `ttl` (segundos de caché), `untrusted: true` si devuelve texto de terceros (tickets, correos, web) y `free_text` para los campos de texto libre.
+```bash
+export CRM_TOKEN=...                                         # la llave vive en el entorno del servidor, no del agente
+uv run python scripts/sync_connector_catalog.py - crm        # congela las definiciones reales (hash)
+```
+Si el proveedor cambia después una definición, la aduana **bloquea** hasta que alguien revise y vuelva a sincronizar (protege contra "tool poisoning").
+**Listo cuando:** el servidor arranca (si el YAML tiene un error, no inicia) y el panel muestra "Tus conectores ofrecen N herramientas".
+
+### Etapa 3 · Políticas por agente (`policies/agents.yaml`)
+```yaml
+agents:
+  - id: soporte_01
+    name: Agente de Soporte
+    token: <genera uno largo: python3 -c "import secrets;print(secrets.token_urlsafe(32))">
+    budget: 200                       # créditos; al agotarse, se bloquea
+    allow:                            # todo lo que no figure aquí queda DENEGADO
+      - crm.get_customer
+      - tool: erp.issue_refund
+        max: {field: monto, value: 200000}                    # sobre el tope: bloqueado
+        forbid: [{field: motivo, regex: '(?i)password|clave', reason: no se envían credenciales}]
+        one_of: {field: moneda, values: [CLP]}
+        approval:                                             # cualquiera que se cumpla pide a una persona
+          - {field: monto, op: gt, value: 50000}              # gt gte lt lte eq ne matches not_suffix exists
+```
+`approval: always` pide persona siempre. Si el campo de una condición falta o viene con otro tipo, **cuenta como "pide aprobación"** (falla cerrado).
+**Listo cuando:** corres los casos de tu inventario (uno que debe pasar, uno que debe pausar, uno que debe bloquear) y ves los tres resultados. Usa `plays.yaml` de un perfil como modelo y `scripts/run_pack.py` para ejecutarlos.
+
+### Etapa 4 · Operadores (`policies/users.yaml`)
+```yaml
+users:
+  - {email: jefa.riesgo@tu-empresa.cl, name: Jefa de Riesgo, role: admin}      # revoca agentes, reinicia altas
+  - {email: analista@tu-empresa.cl,   name: Analista,        role: approver}   # aprueba o rechaza
+  - {email: auditoria@tu-empresa.cl,  name: Auditoría,       role: viewer}     # solo lectura
+```
+Cada persona entra con su correo; la primera vez abre el enlace de alta, escanea el QR con **Google Authenticator** (gratis; sirve también Microsoft Authenticator, Authy o 1Password) y guarda sus códigos de respaldo. Después: correo + 6 dígitos. **Aprobar** exige un código nuevo (posterior al de entrada) y la decisión queda firmada con su nombre en la caja negra.
+**Listo cuando:** un aprobador completa el alta y aprueba una acción de prueba; el auditor ve el panel pero no puede aprobar.
+
+### Etapa 5 · Apuntar los agentes
+- **MCP (Claude Code y otros clientes):** `claude mcp add --transport http aduana https://aduana.tu-empresa.cl/mcp --header "Authorization: Bearer <token del agente>"`. El agente ve solo las herramientas que su política permite.
+- **REST / hooks:** `POST /v1/execute` con `Authorization: Bearer <token>` y `{"tool": "crm.get_customer", "args": {...}}`.
+- Retira del entorno del agente las llaves directas de esas herramientas: ahora viven solo en la aduana.
+**Listo cuando:** el agente real hace una consulta permitida (aparece en el panel) y un intento fuera de política (aparece bloqueado).
+
+### Etapa 6 · Ensayo y paso a producción
+1. Ensayo con el agente guionado (`scripts/run_pack.py`) y revisión del panel: eventos, caché, aprobaciones, *Verificar cadena*.
+2. Producción: poner la aduana detrás de **HTTPS** (proxy inverso); definir `ADUANA_ADMIN_TOKEN` fuera del repositorio (credencial de servicio para scripts); respaldar `data/` (base, caja negra, claves); no usar `ADUANA_DEMO=1`.
+3. Operación: revocar un agente (botón *Revocar*, corta su acceso al instante), rotar tokens cambiando `agents.yaml` y reiniciando, exportar evidencia firmada desde el panel para auditoría.
+**Listo cuando:** Compliance firma que las reglas del inventario se reflejan en `agents.yaml` y la evidencia exportada verifica.
+
+## Si algo falla
+| Síntoma | Causa probable | Qué hacer |
+| --- | --- | --- |
+| El servidor no inicia | Error en `connectors.yaml` o `agents.yaml` (herramienta inexistente, regex inválida) | Leer el mensaje: indica agente y herramienta |
+| "Default-deny" a una llamada legítima | Falta la herramienta en `allow` del agente | Agregarla y reiniciar |
+| Bloqueo por "definición cambió" | El proveedor modificó la tool | Revisar el cambio y volver a ejecutar `sync_connector_catalog.py` |
+| Perdí el celular | — | Entrar con un código de respaldo, o un admin reinicia el alta |
+| "Demasiados intentos" | 5 códigos incorrectos | Esperar 15 minutos (el límite es por usuario) |
+
+## Límites de esta versión (honestidad)
+- **Correo real:** hoy el enlace de alta llega a una *bandeja de desarrollo* (solo con `ADUANA_DEMO=1`). Para producción hay que conectar SMTP/Resend en `Mailer` (`engine/src/aduana/auth.py`); sin eso y sin modo demo, las altas deben hacerse con un administrador.
+- **Tokens de agentes** viven en `agents.yaml` (se comparan por hash al autenticar): protege ese archivo como una credencial.
+- El filtro anti-injection y el DLP son **heurísticos**; la caja negra detecta manipulación, no la impide; la Guardia es autorización, no un sandbox.
+- No incluido todavía: SSO/OIDC, passkeys, firma Ed25519 de la cadena, multi-organización, HTTPS gestionado.
