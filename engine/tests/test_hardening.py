@@ -52,7 +52,7 @@ async def test_cache_no_se_comparte_entre_agentes(aduana):
     assert other.cache_hit is False and other.costo == 1
 
 
-async def test_busqueda_legitima_no_cae_en_el_codigo_civil_de_canopy(aduana):
+async def test_busqueda_legitima_no_cae_en_el_codigo_civil_de_guardia(aduana):
     out = await aduana.execute(ag(aduana), "croma.cmf_sanctions_search", {"query": "ransomware y brute force: sanciones CMF"})
     assert out.status == "ok"
 

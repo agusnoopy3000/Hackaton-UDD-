@@ -1,0 +1,17 @@
+agents:
+  - id: ci_agent
+    name: Agente de CI/CD
+    token: aduana_ci_agent
+    budget: 50
+    allow:
+      - repo.list_pull_requests
+      - repo.get_pull_request
+      - tool: repo.merge_pull_request
+        approval:
+          - {field: target, op: eq, value: main}    # a main siempre una persona
+      - tool: cloud.terraform
+        forbid:
+          - {field: action, regex: '(?i)destroy', reason: "terraform destroy esta prohibido para agentes"}
+        one_of: {field: env, values: [dev, staging, prod]}
+        approval:
+          - {field: action, op: eq, value: apply}   # plan es libre; apply siempre una persona

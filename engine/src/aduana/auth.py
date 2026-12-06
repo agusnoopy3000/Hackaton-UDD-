@@ -29,7 +29,7 @@ from .store import Store
 ROLES = {"viewer": 1, "approver": 2, "admin": 3}
 SESSION_TTL_S = 8 * 3600
 INVITE_TTL_S = 15 * 60
-MAX_FAILS, FAIL_WINDOW_S = 5, 15 * 60
+MAX_FAILS, MAX_FAILS_IP, FAIL_WINDOW_S = 5, 30, 15 * 60
 ISSUER = "Aduana para Agentes"
 
 
@@ -96,8 +96,12 @@ class Auth:
         with self._lock:
             for k in keys:
                 self._fails[k] = [t for t in self._fails.get(k, []) if now - t < FAIL_WINDOW_S]
-                if len(self._fails[k]) >= MAX_FAILS:
+                if len(self._fails[k]) >= (MAX_FAILS_IP if k.startswith("ip:") else MAX_FAILS):
                     raise AuthError("Demasiados intentos. Espera unos minutos.", 429)
+
+    def clear_limits(self) -> None:
+        with self._lock:
+            self._fails.clear()
 
     def _fail(self, *keys: str) -> None:
         with self._lock:
@@ -140,12 +144,17 @@ class Auth:
     def enroll_info(self, token: str) -> dict[str, Any]:
         inv = self._invite(token)
         email = inv["email"]
-        secret = pyotp.random_base32()
-        backup = [secrets.token_hex(4) for _ in range(6)]
-        enc = self._fernet.encrypt(secret.encode()).decode()
-        self.store._q("INSERT INTO usuarios (email,totp_secret,enrolled,last_login_step,last_stepup_step,backup) VALUES (?,?,0,0,0,?) "
-                      "ON CONFLICT(email) DO UPDATE SET totp_secret=excluded.totp_secret, enrolled=0, backup=excluded.backup",
-                      (email, enc, json.dumps([_h(b) for b in backup])))
+        row = self._row(email)
+        if row and not row["enrolled"]:  # recargar la pagina de alta no debe invalidar el QR ya escaneado
+            secret = self._secret(row)
+            backup = json.loads(self._fernet.decrypt(row["backup"].encode()).decode())
+        else:
+            secret = pyotp.random_base32()
+            backup = [secrets.token_hex(4) for _ in range(6)]
+            self.store._q("INSERT INTO usuarios (email,totp_secret,enrolled,last_login_step,last_stepup_step,backup) VALUES (?,?,0,0,0,?) "
+                          "ON CONFLICT(email) DO UPDATE SET totp_secret=excluded.totp_secret, enrolled=0, backup=excluded.backup",
+                          (email, self._fernet.encrypt(secret.encode()).decode(),
+                           self._fernet.encrypt(json.dumps(backup).encode()).decode()))
         uri = pyotp.TOTP(secret).provisioning_uri(name=email, issuer_name=ISSUER)
         return {"email": email, "otpauth_uri": uri, "secret": secret, "backup_codes": backup}
 
@@ -160,7 +169,9 @@ class Auth:
         if step is None:
             self._fail(f"ip:{ip}", f"u:{email}")
             raise AuthError("Codigo incorrecto.")
-        self.store._q("UPDATE usuarios SET enrolled=1, last_login_step=? WHERE email=?", (step, email))
+        plain = json.loads(self._fernet.decrypt(row["backup"].encode()).decode())
+        self.store._q("UPDATE usuarios SET enrolled=1, last_login_step=?, backup=? WHERE email=?",
+                      (step, json.dumps([_h(b) for b in plain]), email))
         self.store._q("DELETE FROM invitaciones WHERE email=?", (email,))
         self._ok(f"ip:{ip}", f"u:{email}")
         return self.principal(email), self._new_session(email)
@@ -187,12 +198,26 @@ class Auth:
             self._fail(f"ip:{ip}", f"u:{email}")
             raise AuthError("Correo o codigo incorrecto.")
         step = self._verify(self._secret(row), code, row["last_login_step"])
-        if step is None:  # tambien aplica a codigo ya usado
+        if step is None and not self._use_backup(row, code):  # tambien aplica a codigo ya usado
             self._fail(f"ip:{ip}", f"u:{email}")
             raise AuthError("Correo o codigo incorrecto.")
-        self.store._q("UPDATE usuarios SET last_login_step=? WHERE email=?", (step, email))
+        if step is not None:
+            self.store._q("UPDATE usuarios SET last_login_step=? WHERE email=?", (step, email))
         self._ok(f"ip:{ip}", f"u:{email}")
         return self.principal(email), self._new_session(email)
+
+    def _use_backup(self, row: dict[str, Any], code: str) -> bool:
+        """Codigo de respaldo (8 hex, un solo uso) para quien perdio el celular."""
+        code = (code or "").strip().lower()
+        if len(code) != 8:
+            return False
+        hashes = json.loads(row["backup"] or "[]")
+        h = _h(code)
+        if h not in hashes:
+            return False
+        hashes.remove(h)
+        self.store._q("UPDATE usuarios SET backup=? WHERE email=?", (json.dumps(hashes), row["email"]))
+        return True
 
     def _new_session(self, email: str) -> str:
         sid = secrets.token_urlsafe(32)
@@ -217,11 +242,12 @@ class Auth:
         row = self._row(p.email)
         if not row or not row["enrolled"]:
             raise AuthError("Usuario sin alta.", 403)
-        step = self._verify(self._secret(row), code, row["last_stepup_step"])
+        # contador unico por usuario: el codigo con el que entraste no sirve para aprobar; hace falta uno posterior
+        step = self._verify(self._secret(row), code, row["last_login_step"])
         if step is None:
             self._fail(f"u:{p.email}", f"ip:{ip}")
             raise AuthError("Codigo incorrecto o ya usado. Espera el siguiente codigo de tu app.", 403)
-        self.store._q("UPDATE usuarios SET last_stepup_step=? WHERE email=?", (step, p.email))
+        self.store._q("UPDATE usuarios SET last_login_step=? WHERE email=?", (step, p.email))
         self._ok(f"u:{p.email}", f"ip:{ip}")
 
     # ---------- admin ----------

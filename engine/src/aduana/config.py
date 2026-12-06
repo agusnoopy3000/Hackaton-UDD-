@@ -17,6 +17,8 @@ load_dotenv(ENGINE_ROOT / ".env", override=False)
 class Settings:
     data_dir: Path = field(default_factory=lambda: Path(os.getenv("ADUANA_DATA_DIR", ENGINE_ROOT / "data")))
     policy_dir: Path = field(default_factory=lambda: Path(os.getenv("ADUANA_POLICY_DIR", ENGINE_ROOT / "policies")))
+    # Perfil de cliente: carpeta policies/packs/<pack> con agents.yaml + connectors.yaml (+ plays.yaml). Vacio = demo bancaria.
+    pack: str = field(default_factory=lambda: os.getenv("ADUANA_PACK", ""))
     # Sin CROMA_API_KEY el motor corre con conectores simulados (demo/pruebas sin red).
     offline: bool = field(default_factory=lambda: not os.getenv("CROMA_API_KEY") or os.getenv("ADUANA_OFFLINE") == "1")
     demo: bool = field(default_factory=lambda: os.getenv("ADUANA_DEMO") == "1")  # habilita reset/alterar-log
@@ -30,6 +32,11 @@ class Settings:
         self.data_dir = Path(self.data_dir)
         self.policy_dir = Path(self.policy_dir)
         self.data_dir.mkdir(parents=True, exist_ok=True)
+
+    @property
+    def pack_dir(self) -> Path:
+        """Donde viven agents.yaml y connectors.yaml del perfil activo (users.yaml es comun a todos)."""
+        return self.policy_dir / "packs" / self.pack if self.pack else self.policy_dir
 
     @property
     def db_path(self) -> Path:

@@ -1,4 +1,4 @@
-"""Accion sensible simulada (linea de credito). Siempre pasa por aprobacion humana segun policies/canopy.yaml."""
+"""Accion sensible simulada (linea de credito). Siempre pasa por aprobacion humana segun policies/agents.yaml."""
 from __future__ import annotations
 
 import secrets

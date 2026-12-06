@@ -1,10 +1,15 @@
 #!/usr/bin/env bash
-# Levanta el motor (con modo demo) y el panel. Uso:  scripts/demo_up.sh [--offline]
+# Levanta el motor (con modo demo) y el panel. Uso:  scripts/demo_up.sh [--offline] [--pack=soporte|datos|devops|comunicaciones]
 # --offline fuerza conectores simulados (sin gastar creditos de Croma).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-[ "${1:-}" = "--offline" ] && export ADUANA_OFFLINE=1
+for arg in "$@"; do
+  case "$arg" in
+    --offline) export ADUANA_OFFLINE=1 ;;
+    --pack=*) export ADUANA_PACK="${arg#--pack=}" ;;
+  esac
+done
 export ADUANA_DEMO=1
 export ADUANA_ADMIN_TOKEN="${ADUANA_ADMIN_TOKEN:-$(python3 -c 'import secrets;print(secrets.token_urlsafe(14))')}"
 
@@ -19,10 +24,14 @@ trap 'kill $ENGINE $PANEL 2>/dev/null; exit 0' INT TERM EXIT
 for _ in $(seq 1 40); do curl -sf http://127.0.0.1:8000/health >/dev/null && break; sleep 0.5; done
 MODE=$(curl -s http://127.0.0.1:8000/health | python3 -c 'import sys,json;print("SIMULADO" if json.load(sys.stdin)["offline"] else "APIs REALES")')
 
+AGENTS=policies/agents.yaml; [ -n "${ADUANA_PACK:-}" ] && AGENTS="policies/packs/$ADUANA_PACK/agents.yaml"
+FIRST_TOKEN=$(grep -m1 'token:' "$AGENTS" | sed 's/.*token: *//')
+
 cat <<EOF
 
   ======================  ADUANA PARA AGENTES · DEMO  ======================
   Modo conectores : $MODE
+  Perfil de cliente: ${ADUANA_PACK:-banca (Croma + web + pagos)}
   Panel           : http://127.0.0.1:5173   (login: correo + codigo de Google Authenticator)
   Operadores      : jefe.compliance@demo.cl (admin) · analista@demo.cl (aprobador)  [policies/users.yaml]
   Alta (1a vez)   : el enlace llega a la bandeja de desarrollo que se ve en la pantalla de login
@@ -31,7 +40,7 @@ cat <<EOF
 
   Conectar Claude Code (otra terminal):
     claude mcp add --transport http aduana http://127.0.0.1:8000/mcp \\
-      --header "Authorization: Bearer aduana_fintech_01"
+      --header "Authorization: Bearer $FIRST_TOKEN"
 
   Ctrl+C para detener todo.  Logs: engine/data/engine.log, engine/data/panel.log
   ===========================================================================

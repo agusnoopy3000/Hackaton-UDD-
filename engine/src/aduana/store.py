@@ -1,6 +1,6 @@
 """Persistencia SQLite: eventos (vista del panel), cache, presupuesto, aprobaciones, revocaciones.
 
-La integridad encadenada la aporta el audit.log de Canopy; `eventos` es solo la vista del panel.
+La integridad encadenada la aporta el audit.log de Guardia; `eventos` es solo la vista del panel.
 """
 from __future__ import annotations
 

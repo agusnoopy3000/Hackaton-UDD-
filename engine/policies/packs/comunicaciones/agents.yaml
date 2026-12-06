@@ -1,0 +1,11 @@
+agents:
+  - id: asistente_ventas
+    name: Asistente de Ventas
+    token: aduana_asistente_ventas
+    budget: 20
+    allow:
+      - mail.read_email
+      - tool: mail.send_email
+        approval:
+          - {field: to, op: not_suffix, value: ["@miempresa.cl"]}   # destinatario externo: persona
+          - {field: attachment, op: exists}                          # con adjunto: persona

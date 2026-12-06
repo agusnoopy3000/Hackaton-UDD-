@@ -1,7 +1,7 @@
 # Motor de la Aduana (Python)
 
 Gateway **MCP** + firewall por acción + bóveda + caché/presupuesto + caja negra verificable, sobre
-[`canopy-runtime`](https://pypi.org/project/canopy-runtime/) (Apache 2.0). Diseño: `../docs/STACK-2.md`.
+[`la base de politicas`](https://pypi.org/project/la base de politicas/) (Apache 2.0). Diseño: `../docs/STACK-2.md`.
 
 > El agente nunca tiene las llaves. La aduana sí. Es autorización, no sandboxing: controlamos lo que pasa por la aduana.
 
@@ -52,14 +52,14 @@ Prueba por script: `uv run python scripts/mcp_smoke.py http://127.0.0.1:8000/mcp
 
 ## Pipeline (`src/aduana/core.py`)
 token → revocado? → **default-deny** → esquema JSON estricto → límites/dominios → secretos e injection en argumentos →
-**Canopy** (`policies/canopy.yaml`) → aprobación humana (pausa real, reclamo atómico) → **caché por agente**/presupuesto (reserva atómica) →
+**Guardia** (`policies/agents.yaml`) → aprobación humana (pausa real, reclamo atómico) → **caché por agente**/presupuesto (reserva atómica) →
 conector (llave de la bóveda) → filtro anti-injection + DLP + tope de tamaño → caja negra (decisión **y** resultado).
 
 ## Seguridad: decisiones que conviene conocer
 - **Admin siempre con token.** `/v1/admin/*` aprueba pagos y revoca agentes: exige `X-Admin-Token`. Si no defines `ADUANA_ADMIN_TOKEN`, se genera uno y se imprime al arrancar. El token de un agente no sirve como admin.
-- **Canopy no ve el texto libre.** Su "código civil" (Title VIII) bloquea cualquier consulta que mencione `ransomware`, `brute force` o `ddos`, incluso búsquedas legítimas de jurisprudencia, y no es configurable. Canopy recibe `query_sha256` y largo; el texto lo revisa nuestro filtro anti-injection y el DLP.
+- **Guardia no ve el texto libre.** Su "código civil" (Title VIII) bloquea cualquier consulta que mencione `ransomware`, `brute force` o `ddos`, incluso búsquedas legítimas de jurisprudencia, y no es configurable. Guardia recibe `query_sha256` y largo; el texto lo revisa nuestro filtro anti-injection y el DLP.
 - **No se paga dos veces.** Aprobar es un compare-and-set en SQLite; el presupuesto se reserva antes de llamar al conector.
-- **Límites a prueba de trampas.** NaN, Infinity, negativos, campos ausentes o extra y tipos incorrectos se bloquean antes de Canopy.
+- **Límites a prueba de trampas.** NaN, Infinity, negativos, campos ausentes o extra y tipos incorrectos se bloquean antes de Guardia.
 - **Lista blanca de dominios** por agente para `web.fetch_page` (evita exfiltrar datos por la URL).
 - Limitaciones honestas: la caja negra detecta manipulación pero no impide que alguien con acceso al archivo reescriba toda la cadena; el filtro anti-injection y el DLP son heurísticos.
 
@@ -75,8 +75,29 @@ conector (llave de la bóveda) → filtro anti-injection + DLP + tope de tamaño
 | `store.py` | SQLite: eventos, caché, presupuesto, aprobaciones |
 | `schemas.py` | **Contrato del evento** que consume el panel |
 
+## Más allá de Croma: perfiles de cliente y conectores propios
+La aduana es un guardia delante de **cualquier** herramienta que un agente pueda llamar; Croma es solo una fuente de datos de ejemplo.
+`ADUANA_PACK=<perfil>` carga `policies/packs/<perfil>/` (agents.yaml + connectors.yaml + plays.yaml). Sin la variable corre la demo bancaria.
+
+| Perfil | Caso | Lo que muestra |
+| --- | --- | --- |
+| `soporte` | CRM: leer fichas, tickets, reembolsos | reembolso > 50.000 pausa, > 200.000 bloqueado, ticket con orden oculta bloqueado |
+| `datos` | SQL/warehouse de solo lectura | `DROP/DELETE` y sentencias encadenadas bloqueadas, tope de filas, export con aprobación |
+| `devops` | repo + terraform | merge a `main` y `apply` piden persona, `destroy` prohibido, PR con inyección bloqueado |
+| `comunicaciones` | correo | envío externo, con adjunto o a dominio parecido pide persona; llaves en el cuerpo bloqueadas |
+
+```bash
+scripts/demo_up.sh --offline --pack=soporte       # motor + panel con ese perfil
+uv run python scripts/run_pack.py soporte         # agente guionado por MCP (las jugadas de plays.yaml)
+```
+**Conectar tu propio sistema** (sin escribir código) en `connectors.yaml`: `type: mcp_proxy` (cualquier servidor MCP; sus definiciones se
+congelan con hash: `scripts/sync_connector_catalog.py <perfil> <conector>`), `type: http` (API REST con la llave en la bóveda) o `type: simulated`.
+Cada herramienta declara costo, caché, `untrusted` y `free_text`. En `agents.yaml`, por agente y herramienta: `max`, `forbid` (regex),
+`one_of`, `domains` y `approval` (`always` o condiciones `gt/lt/eq/matches/not_suffix/exists`; un campo ausente cuenta como "pide aprobación").
+Todo se valida al arrancar: si hay un error, el servidor no inicia. La política de la Guardia se **genera** desde `agents.yaml`.
+
 ## Para iterar
-- Reglas nuevas: `policies/canopy.yaml` (valida con `uv run canopy-lint-policy policies/canopy.yaml`) y `policies/agents.yaml`.
-- Verificar la caja negra: `uv run canopy-verify data/audit.log`.
-- Pendientes conocidos: confirmar con mentores el uso de Canopy y los endpoints de Croma; panel React; claves ECDSA por agente;
-  `/v1/admin/*` es público salvo que definas `ADUANA_ADMIN_TOKEN`; el filtro anti-injection es por patrones.
+- Reglas nuevas: solo `policies/agents.yaml` (+ `connectors.yaml` si cambian las herramientas). Pruebas: `uv run pytest -q`.
+- Verificar la caja negra: botón *Verificar cadena* del panel, o `GET /v1/admin/integrity`.
+- Pendientes conocidos: claves ECDSA por agente; SSO/OIDC y passkeys para operadores; correo real (SMTP) en lugar de la bandeja de desarrollo;
+  HTTPS (cookie `Secure`) en producción; el filtro anti-injection es por patrones.

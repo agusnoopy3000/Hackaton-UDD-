@@ -1,0 +1,21 @@
+agents:
+  - id: analista_ia
+    name: Agente Analista de Datos
+    token: aduana_analista_ia
+    budget: 30
+    allow:
+      - warehouse.list_tables
+      - tool: warehouse.run_query
+        max: {field: limit, value: 100}
+        forbid:
+          - {field: sql, regex: '(?i)\b(drop|delete|update|insert|alter|truncate|grant|create)\b', reason: "el agente es de solo lectura"}
+          - {field: sql, regex: ';\s*\S', reason: "una sola sentencia por consulta"}
+      - tool: warehouse.export_table
+        one_of: {field: table, values: [ventas, productos]}
+        approval: always
+  - id: bi_junior
+    name: Agente BI Junior
+    token: aduana_bi_junior
+    budget: 5
+    allow:
+      - warehouse.list_tables

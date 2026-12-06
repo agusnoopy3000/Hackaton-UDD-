@@ -206,6 +206,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.post("/v1/admin/demo/reset", dependencies=[Depends(admin_role), Depends(demo_only)])
     def demo_reset():
+        auth.clear_limits()
         return aduana.reset_demo()
 
     @app.post("/v1/admin/demo/tamper", dependencies=[Depends(admin_role), Depends(demo_only)])

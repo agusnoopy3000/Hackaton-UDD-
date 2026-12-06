@@ -20,7 +20,7 @@ Todo se corre desde `engine/`. Con `--offline` no se gastan créditos de Croma.
 ## 2. Primeras pruebas (en orden, con resultado esperado)
 | # | Comando | Esperado |
 |---|---|---|
-| 1 | `uv run pytest -q` | 68 passed |
+| 1 | `uv run pytest -q` | 88 passed |
 | 2 | `curl localhost:8000/health` | `{"ok":true,...}` |
 | 3 | `uv run python scripts/mcp_smoke.py` | cada agente ve solo sus tools |
 | 4 | `uv run python scripts/mcp_demo_agent.py` | verde (caché), rojo (trampa), 9.500 UF bloqueado, 1.500 UF **pausado** |
@@ -45,3 +45,12 @@ Todo se corre desde `engine/`. Con `--offline` no se gastan créditos de Croma.
 
 ## 5. Antes de congelar
 Dos ensayos cronometrados. No tocar: `policies/`, tokens, `.env`. Las aprobaciones vencen a los 10 min (`ADUANA_APPROVAL_TTL`).
+
+## Demo "sin Croma": otros clientes (mismo producto, otra empresa)
+Sirve para responder "¿y si mi empresa no usa Croma?". Cada perfil trae sus jugadas verde, roja y amarilla.
+
+1. `cd engine && scripts/demo_up.sh --offline --pack=soporte` (también `datos`, `devops`, `comunicaciones`).
+2. Entra al panel (correo + código) y, en otra terminal: `uv run python scripts/run_pack.py soporte`.
+3. Muestra en el panel: lo permitido y el caché, el bloqueo por inyección, el tope, y la aprobación pendiente (*Revisar y decidir* → código de tu app).
+4. Frase: "Croma era un ejemplo. Aquí es un CRM; con un archivo de configuración conectas el tuyo, y la aduana pone las mismas reglas."
+5. Para conectar un sistema real: `engine/README.md`, sección *Más allá de Croma* (`connectors.yaml` con `mcp_proxy` / `http`).

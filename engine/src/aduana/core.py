@@ -1,6 +1,6 @@
 """Pipeline de la aduana:
 identidad -> revocado -> default-deny -> validacion de esquema -> limites/dominios -> secretos e injection en args
--> Canopy -> aprobacion humana -> cache/presupuesto -> conector (llave de la boveda) -> filtros de salida -> caja negra.
+-> Guardia -> aprobacion humana -> cache/presupuesto -> conector (llave de la boveda) -> filtros de salida -> caja negra.
 """
 from __future__ import annotations
 
@@ -18,12 +18,11 @@ from dataclasses import dataclass
 from typing import Any
 from urllib.parse import urlparse
 
-from canopy import authorize_action, constitution_hash, generate_avid
-from canopy.audit import HashChainAuditLog, _hash_result  # noqa: PLC2701
-from canopy.audit import _GENESIS_HASH, _canonical_json, _sha256_hex  # noqa: PLC2701 - verificacion con punto de quiebre
+from .guardia import (GENESIS_HASH as _GENESIS_HASH, HashChainAuditLog, authorize_action, canonical_json as _canonical_json,
+                      constitution_hash, generate_avid, hash_result as _hash_result, sha256_hex as _sha256_hex)
 from jsonschema import Draft7Validator
 
-from . import dlp, injection_filter
+from . import dlp, injection_filter, policy
 from .approvals import ApprovalWaiters
 from .config import Settings
 from .connectors import build_catalog
@@ -87,31 +86,42 @@ class Aduana:
     def __init__(self, settings: Settings | None = None):
         self.s = settings or Settings()
         self.store = Store(self.s.db_path)
-        self.registry = Registry(self.s.policy_dir / "agents.yaml")
-        self.vault = Vault()
-        self.catalog, self.connectors = build_catalog(self.s.offline)
+        self.registry = Registry(self.s.pack_dir / "agents.yaml")
+        self.catalog, self.connectors, secrets_env = build_catalog(self.s.offline, self.s.pack_dir / "connectors.yaml")
+        self.vault = Vault(secrets_env)
+        self._check_agents_vs_catalog()
+        approval_tools = {t for a in self.registry.agents.values() for t, c in a.allow.items() if c.get("approval")}
+        self.guardia_policy = policy.write_guardia_policy(self.s.data_dir / "guardia.generated.yaml", approval_tools)
         self.audit = HashChainAuditLog(self.s.audit_log)
         self.waiters = ApprovalWaiters()
-        self._canopy_lock = threading.Lock()
+        self._guardia_lock = threading.Lock()
         for a in self.registry.agents.values():
             self.store.ensure_budget(a.id, a.budget)
 
-    # ---------- Canopy (E/S de archivo: fuera del event loop) ----------
+    def _check_agents_vs_catalog(self) -> None:
+        """Fallo cerrado al arrancar: un permiso a una herramienta inexistente o una regla mal escrita impide iniciar."""
+        for a in self.registry.agents.values():
+            for tool_id, cons in a.allow.items():
+                if tool_id not in self.catalog:
+                    raise policy.PolicyError(f"{a.id}: la herramienta '{tool_id}' no existe en los conectores")
+                policy.validate_constraints(a.id, tool_id, cons)
+
+    # ---------- Guardia (E/S de archivo: fuera del event loop) ----------
     def _ctx(self, agent: Agent, trace_id: str) -> dict[str, Any]:
         return {"public_key": agent.public_key, "created_at": CREATED_AT, "trace_id": trace_id,
                 "environment": "demo", "agent_id": agent.id}
 
-    def _canopy_sync(self, agent: Agent, action: str, payload: dict[str, Any], trace_id: str) -> dict[str, Any]:
-        with self._canopy_lock:
+    def _guardia_sync(self, agent: Agent, action: str, payload: dict[str, Any], trace_id: str) -> dict[str, Any]:
+        with self._guardia_lock:
             return authorize_action(self._ctx(agent, trace_id), action, payload,
-                                    policy_file=self.s.policy_dir / "canopy.yaml", audit_log_path=self.s.audit_log)
+                                    policy_file=self.guardia_policy, audit_log_path=self.s.audit_log)
 
-    async def _canopy(self, agent: Agent, action: str, payload: dict[str, Any], trace_id: str) -> dict[str, Any]:
-        return await asyncio.to_thread(self._canopy_sync, agent, action, payload, trace_id)
+    async def _guardia(self, agent: Agent, action: str, payload: dict[str, Any], trace_id: str) -> dict[str, Any]:
+        return await asyncio.to_thread(self._guardia_sync, agent, action, payload, trace_id)
 
     def _append_result_sync(self, agent: Agent, trace_id: str, auth_id: str, tool_id: str, ok: bool, result: dict) -> None:
         avid = generate_avid(self._ctx(agent, trace_id), constitution_hash=constitution_hash())
-        with self._canopy_lock:
+        with self._guardia_lock:
             self.audit.append_tool_result(authorization_id=auth_id, avid=avid, action_type=tool_id, ok=ok,
                                           result=result, trace_id=trace_id)
 
@@ -121,9 +131,9 @@ class Aduana:
         await asyncio.to_thread(self._append_result_sync, agent, trace_id, auth_id, tool_id, ok,
                                 {"result_sha256": _sha(content), "bytes": len(content), "costo": costo, "cache_hit": cache_hit})
 
-    def _canopy_payload(self, tool_id: str, args: dict[str, Any]) -> dict[str, Any]:
-        """El texto libre (consultas) no se envia a Canopy: su Title VIII bloquearia busquedas legitimas
-        ('ransomware sanciones CMF'). Canopy recibe hash y largo; el texto lo revisa nuestro filtro."""
+    def _guardia_payload(self, tool_id: str, args: dict[str, Any], approval: bool = False) -> dict[str, Any]:
+        """El texto libre (consultas) no se envia a Guardia: su Title VIII bloquearia busquedas legitimas
+        ('ransomware sanciones CMF'). Guardia recibe hash y largo; el texto lo revisa nuestro filtro."""
         spec = self.catalog[tool_id]
         out: dict[str, Any] = {}
         for k, v in args.items():
@@ -131,6 +141,8 @@ class Aduana:
                 out[f"{k}_sha256"], out[f"{k}_len"] = _sha(v), len(v)
             else:
                 out[k] = v
+        if approval:  # la regla generada de Guardia exige aprobacion solo si la politica del agente lo pide
+            out["aduana_requires_approval"] = True
         return out
 
     def _record(self, agent: Agent, tool: str, args: dict, decision: str, motivo: str, capa: str, trace_id: str,
@@ -142,9 +154,9 @@ class Aduana:
 
     async def _block(self, agent: Agent, tool: str, args: dict, synthetic: str, motivo: str, capa: str, trace_id: str,
                      extra: dict | None = None) -> Outcome:
-        """Bloqueo decidido por la aduana: queda igualmente en la cadena de Canopy."""
+        """Bloqueo decidido por la aduana: queda igualmente en la cadena de Guardia."""
         motivo = dlp.redact(motivo)
-        r = await self._canopy(agent, synthetic, {"tool": tool, "motivo": motivo, **(extra or {})}, trace_id)
+        r = await self._guardia(agent, synthetic, {"tool": tool, "motivo": motivo, **(extra or {})}, trace_id)
         auth = r.get("authorization_id", "")
         self._record(agent, tool, args, "block", motivo, capa, trace_id, auth)
         return Outcome("blocked", "block", motivo, trace_id=trace_id, authorization_id=auth)
@@ -177,6 +189,10 @@ class Aduana:
             if not any(host == d or host.endswith("." + d) for d in domains):
                 return "aduana.arg_bound", f"Dominio '{host or '?'}' fuera de la lista blanca del agente."
 
+        bad = policy.violation(cons, args)
+        if bad:
+            return "aduana.arg_bound", bad
+
         texts = dlp.strings_in(args)
         secrets = [s for t in texts for s in dlp.find_secrets(t)]
         if secrets:
@@ -204,11 +220,12 @@ class Aduana:
             capa = {"aduana.injection_blocked": "injection_filter", "aduana.secret_in_args": "dlp"}.get(bad[0], "arg_bound")
             return await self._block(agent, tool_id, args, bad[0], bad[1], capa, trace_id)
 
-        r = await self._canopy(agent, tool_id, self._canopy_payload(tool_id, args), trace_id)
+        need = policy.needs_approval(agent.allow[tool_id], args)
+        r = await self._guardia(agent, tool_id, self._guardia_payload(tool_id, args, need), trace_id)
         decision, reason, auth_id = r["decision"], r.get("reason", ""), r.get("authorization_id", "")
 
         if decision == "DENY":
-            self._record(agent, tool_id, args, "block", reason, "canopy", trace_id, auth_id)
+            self._record(agent, tool_id, args, "block", reason, "politica", trace_id, auth_id)
             return Outcome("blocked", "block", reason, trace_id=trace_id, authorization_id=auth_id)
 
         if decision == "REQUIRE_APPROVAL":
@@ -247,7 +264,7 @@ class Aduana:
         raw = self.vault.scrub(raw)
         findings = injection_filter.scan(raw)
         if findings and spec.untrusted:
-            motivo = "Prompt injection detectado en contenido web: " + "; ".join(findings)
+            motivo = "Prompt injection detectado en contenido no confiable: " + "; ".join(findings)
             out = await self._block(agent, tool_id, args, "aduana.injection_blocked", motivo, "injection_filter", trace_id,
                                     {"url": args.get("url")})
             await self._seal(agent, trace_id, out.authorization_id, tool_id, False, "", spec.cost, False)  # el scraping ya se pago
@@ -267,7 +284,7 @@ class Aduana:
 
         if spec.ttl:
             self.store.cache_set(key, content, spec.ttl)
-        self._record(agent, tool_id, args, "allow", note, "canopy", trace_id, auth_id, spec.cost, False, approval_id)
+        self._record(agent, tool_id, args, "allow", note, "politica", trace_id, auth_id, spec.cost, False, approval_id)
         await self._seal(agent, trace_id, auth_id, tool_id, True, content, spec.cost, False)
         return Outcome("ok", "allow", note, content, spec.cost, False, approval_id, trace_id, auth_id)
 
@@ -393,7 +410,7 @@ class Aduana:
         return self.store.events(limit=100000)[-1]
 
     def chain_report(self) -> dict[str, Any]:
-        """Misma verificacion que Canopy, pero indicando DONDE se rompe la cadena (para el panel)."""
+        """Misma verificacion que Guardia, pero indicando DONDE se rompe la cadena (para el panel)."""
         prev, first, n = "", True, 0
         for n, e in enumerate(self.audit.iter_entries(), 1):
             if first and str(e.get("prev_hash", "")) == _GENESIS_HASH:
@@ -408,14 +425,14 @@ class Aduana:
 
     def integrity(self) -> dict[str, Any]:
         rep = self.chain_report()
-        # Doble control con la verificacion oficial de Canopy.
+        # Doble control con la verificacion oficial de Guardia.
         rep["valid"] = bool(rep["valid"] and self.audit.verify_integrity())
         return {**rep, "checked_at": now_iso()}
 
     # ---------- solo demo ----------
     def reset_demo(self) -> dict[str, Any]:
         """Deja la demo como nueva. NO devuelve creditos reales de Croma."""
-        with self._canopy_lock:
+        with self._guardia_lock:
             self.store.reset_all()
             for a in self.registry.agents.values():
                 self.store.ensure_budget(a.id, a.budget)
@@ -426,7 +443,7 @@ class Aduana:
 
     def tamper(self) -> dict[str, Any]:
         """Altera UN registro del log (para mostrar que la verificacion lo detecta)."""
-        with self._canopy_lock:
+        with self._guardia_lock:
             lines = self.s.audit_log.read_text(encoding="utf-8").splitlines()
             if len(lines) < 2:
                 raise ValueError("Hay muy pocos registros para alterar: ejecuta alguna accion primero.")
@@ -439,7 +456,7 @@ class Aduana:
         return {"tampered_entry": idx + 1}
 
     def restore(self) -> dict[str, Any]:
-        with self._canopy_lock:
+        with self._guardia_lock:
             if not getattr(self, "_tampered", None):
                 return {"restored": False}
             idx, original = self._tampered
@@ -469,15 +486,19 @@ class Aduana:
             agents.append({"id": a.id, "name": a.name, "revoked": self.store.is_revoked(a.id),
                            "tools": sorted(a.allow), **self.store.budget(a.id)})
         evs = self.store.events(limit=100000)
-        from .connectors.croma import load_lock
-        try:
-            croma_total = load_lock().get("total_tools_in_croma")
-        except FileNotFoundError:
-            croma_total = None
+        croma_total = None
+        if "croma" in self.connectors:
+            from .connectors.croma import load_lock
+            try:
+                croma_total = load_lock().get("total_tools_in_croma")
+            except FileNotFoundError:
+                pass
         exposed = sorted({t for a in self.registry.agents.values() for t in a.allow if t.startswith("croma.")})
+        exposed_all = {t for a in self.registry.agents.values() for t in a.allow}
         return {"agents": agents, "integrity": self.integrity(), "demo": self.s.demo,
                 "approval_ttl_s": self.s.approval_ttl_s,
-                "catalog": {"croma_total": croma_total, "croma_exposed": len(exposed), "offline": self.s.offline,
+                "catalog": {"pack": self.s.pack or "banca", "tools_total": len(self.catalog), "tools_exposed": len(exposed_all),
+                            "connectors": sorted(self.connectors), "croma_total": croma_total, "croma_exposed": len(exposed), "offline": self.s.offline,
                             "simulated": sorted(t for t, sp in self.catalog.items() if sp.simulated or (self.s.offline and t.startswith("croma.")))},
                 "totals": {"eventos": len(evs), "allow": sum(e["decision"] == "allow" for e in evs),
                            "ask": sum(e["decision"] == "ask" for e in evs), "block": sum(e["decision"] == "block" for e in evs),

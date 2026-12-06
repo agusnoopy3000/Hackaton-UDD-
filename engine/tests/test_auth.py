@@ -102,3 +102,35 @@ def test_id_largo_de_la_cmf_no_se_redacta_como_tarjeta():
     assert dlp.redact(f"id {n}") == f"id {n}" and dlp.find_secrets(n) == []
     assert "REDACTED:CARD_NUMBER" in dlp.redact("tarjeta 4111 1111 1111 1111")
     assert "CARD_NUMBER" in dlp.find_secrets("4111111111111111")
+
+
+def test_fallos_de_un_usuario_no_bloquean_a_otro(client):
+    enroll(client, JEFE)
+    client.post("/v1/auth/logout", headers=H)
+    for _ in range(6):  # un correo mal escrito / atacante no deja sin acceso al resto
+        client.post("/v1/auth/login", json={"email": "otro@x.cl", "code": "000000"}, headers=H)
+    r = client.post("/v1/auth/start", json={"email": JEFE}, headers=H)
+    assert r.status_code == 200 and r.json()["step"] == "code"
+
+
+def test_codigo_de_respaldo_entra_una_sola_vez(client):
+    client.post("/v1/auth/start", json={"email": JEFE}, headers=H)
+    token = re.search(r"enroll=(.+)$", client.get("/v1/dev/inbox").json()[0]["body"].splitlines()[-1]).group(1)
+    info = client.get(f"/v1/auth/enroll?token={token}").json()
+    again = client.get(f"/v1/auth/enroll?token={token}").json()  # recargar no cambia secreto ni respaldos
+    assert again["secret"] == info["secret"] and again["backup_codes"] == info["backup_codes"]
+    client.post("/v1/auth/enroll/confirm", json={"token": token, "code": pyotp.TOTP(info["secret"]).now()}, headers=H)
+    client.post("/v1/auth/logout", headers=H)
+    b = info["backup_codes"][0]
+    assert client.post("/v1/auth/login", json={"email": JEFE, "code": b}, headers=H).status_code == 200
+    client.post("/v1/auth/logout", headers=H)
+    assert client.post("/v1/auth/login", json={"email": JEFE, "code": b}, headers=H).status_code == 401
+
+
+def test_aprobar_exige_codigo_posterior_al_de_login(client):
+    totp = enroll(client, JEFE)
+    client.post("/v1/auth/logout", headers=H)
+    client.post("/v1/auth/login", json={"email": JEFE, "code": at(totp, 1)}, headers=H)
+    # el mismo codigo del login no sirve para aprobar
+    r = client.post("/v1/admin/approvals/x/decide", json={"decision": "approve", "code": at(totp, 1)}, headers=H)
+    assert r.status_code == 403

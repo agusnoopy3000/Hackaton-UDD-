@@ -41,11 +41,13 @@ function Header({ view, setView, paused, setPaused, user, overview, onLogout, on
       className={`border-0 bg-transparent px-3 py-2 text-[15px] font-semibold ${view === id ? "text-ink shadow-[inset_0_-3px_0_var(--color-accent)]" : "text-n-700 hover:text-ink"}`}>{label}</button>
   );
   const cat = overview.catalog;
+  const allSim = cat.simulated.length >= cat.tools_total;
   return (
     <header className="flex flex-wrap items-center gap-x-7 gap-y-3 border-b-2 border-ink px-6 py-4 lg:px-12">
       <div className="flex items-baseline gap-2.5">
         <span className="text-2xl font-extrabold tracking-tight">Aduana</span><span className="text-[15px] text-n-700">para agentes</span>
-        <span className={`ml-2 px-2 py-0.5 text-xs font-semibold ${cat.offline ? "bg-warn-tint text-warn-ink" : "bg-ok-tint text-ok-ink"}`}>{cat.offline ? "Modo simulado" : "APIs reales"}</span>
+        <span className={`ml-2 px-2 py-0.5 text-xs font-semibold ${allSim ? "bg-warn-tint text-warn-ink" : "bg-ok-tint text-ok-ink"}`}>{allSim ? "Datos simulados" : "APIs reales"}</span>
+        <span className="px-2 py-0.5 text-xs font-semibold bg-n-200 text-n-800">Perfil: {cat.pack}</span>
       </div>
       <nav className="flex gap-1">{tab("auditoria", "Auditoría")}{tab("agentes", "Agentes registrados")}</nav>
       <div className="ml-auto flex flex-wrap items-center gap-2.5">
@@ -93,7 +95,12 @@ function AlertBanner({ ev, onClose, onShow }) {
 }
 
 function Strip({ cat }) {
-  if (!cat.croma_total) return null;
+  if (!cat.croma_total) return (
+    <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 border-b-2 border-ink bg-surface px-6 py-3 text-[15px] lg:px-12">
+      <span className="eyebrow text-n-700">Alcance</span>
+      <span>Tus conectores ({cat.connectors.join(", ")}) ofrecen <b>{cat.tools_total} herramientas</b>; los agentes pueden usar <b>{cat.tools_exposed}</b>. Todo lo demás queda bloqueado por defecto.</span>
+    </div>
+  );
   return (
     <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 border-b-2 border-ink bg-surface px-6 py-3 text-[15px] lg:px-12">
       <span className="eyebrow text-n-700">Alcance</span>
@@ -173,7 +180,7 @@ function Pending({ items, ttl, onReview }) {
   );
 }
 
-function Events({ events, onPick, sel }) {
+function Events({ events, onPick, sel, simulated }) {
   const [filter, setFilter] = useState("all");
   const [q, setQ] = useState("");
   const rows = useMemo(() => events.filter((e) => (filter === "all" || e.decision === filter) && (!q || `${e.agente} ${e.herramienta} ${e.motivo} ${argsShort(e.args)}`.toLowerCase().includes(q.toLowerCase()))), [events, filter, q]);
@@ -201,7 +208,7 @@ function Events({ events, onPick, sel }) {
                   className={`cursor-pointer border-b border-n-300 align-top transition-colors duration-700 hover:bg-n-200 ${sel === e.seq ? "bg-surface" : fresh ? "bg-n-200" : d.tint}`}>
                   <td className="whitespace-nowrap py-4 pr-4 font-mono text-[15px] text-n-800">{hhmmss(e.hora)}</td>
                   <td className="whitespace-nowrap py-4 pr-4 font-semibold">{e.agente}</td>
-                  <td className="whitespace-nowrap py-4 pr-4 font-mono text-[15px]">{e.herramienta}</td>
+                  <td className="whitespace-nowrap py-4 pr-4 font-mono text-[15px]">{e.herramienta}{simulated.includes(e.herramienta) && <span className="ml-2 align-middle"><Tag tone="bg-n-200 text-xs text-n-800">simulado</Tag></span>}</td>
                   <td className="max-w-[260px] truncate py-4 pr-4 font-mono text-[13px] text-n-700" title={argsShort(e.args)}>{argsShort(e.args)}</td>
                   <td className="whitespace-nowrap py-4 pr-4"><span className={`inline-flex items-center gap-2 font-semibold ${d.c}`}><Marker d={e.decision} />{d.label}</span></td>
                   <td className="py-4 pr-4 text-[15px] text-n-800"><span className="flex flex-wrap items-center gap-2">
@@ -349,7 +356,7 @@ export default function Dashboard({ user, onLogout }) {
             <BlackBox integrity={overview.integrity} />
           </section>
           <Pending items={approvals} ttl={overview.approval_ttl_s} onReview={setReview} />
-          <Events events={events} onPick={(e) => setSel(e.seq)} sel={sel} />
+          <Events events={events} onPick={(e) => setSel(e.seq)} sel={sel} simulated={overview.catalog.simulated} />
         </main>
       ) : <AgentsView overview={overview} events={events} user={user} onChange={refresh} />}
       {selEv && <Drawer ev={selEv} onClose={() => setSel(null)} />}

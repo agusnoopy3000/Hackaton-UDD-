@@ -24,7 +24,7 @@ class Agent:
 
     @property
     def public_key(self) -> str:
-        # Identidad estable para Canopy. Hoja de ruta: clave ECDSA real por agente.
+        # Identidad estable para Guardia. Hoja de ruta: clave ECDSA real por agente.
         return f"aduana:{self.id}"
 
 

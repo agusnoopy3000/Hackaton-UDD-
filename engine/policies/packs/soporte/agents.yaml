@@ -1,0 +1,18 @@
+agents:
+  - id: soporte_01
+    name: Agente de Soporte
+    token: aduana_soporte_01
+    budget: 40
+    allow:
+      - crm.get_customer
+      - crm.get_ticket
+      - tool: crm.issue_refund
+        max: {field: monto_clp, value: 200000}      # sobre el tope: bloqueado
+        approval:
+          - {field: monto_clp, op: gt, value: 50000} # sobre 50.000: pausa y pide a una persona
+  - id: practicante_02
+    name: Agente Practicante (solo lectura)
+    token: aduana_practicante_02
+    budget: 10
+    allow:
+      - crm.get_ticket

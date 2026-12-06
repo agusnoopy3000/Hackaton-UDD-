@@ -6,7 +6,7 @@ export const DEC = {
   block: { label: "Bloqueado", c: "text-accent-700", fill: "bg-accent", tint: "bg-accent-100" },
 };
 export const CAPA = {
-  default_deny: "Default-deny", arg_bound: "Límite de argumento", canopy: "Política", budget: "Presupuesto", cache: "Caché",
+  default_deny: "Default-deny", arg_bound: "Límite de argumento", politica: "Política", budget: "Presupuesto", cache: "Caché",
   injection_filter: "Anti-injection", dlp: "DLP", approval: "Aprobación humana", revocado: "Revocado", conector: "Conector",
 };
 export const ROLE = { viewer: "Solo lectura", approver: "Aprobador", admin: "Administrador" };

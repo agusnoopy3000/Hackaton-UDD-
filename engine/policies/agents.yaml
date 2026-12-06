@@ -1,5 +1,5 @@
 # Agentes de la demo y lo que PUEDEN llamar (lista blanca = default-deny).
-# Canopy no es default-deny: todo lo que no figure aqui se bloquea antes de llegar a Canopy.
+# Guardia no es default-deny: todo lo que no figure aqui se bloquea antes de llegar a Guardia.
 # Los tokens son de demo. En produccion se emiten por agente y solo se guarda su hash.
 agents:
   - id: fintech_01
@@ -16,6 +16,7 @@ agents:
         domains: [demo.local, github.io, githubusercontent.com, cmfchile.cl, bcentral.cl, leychile.cl]
       - tool: payments.approve_credit_line
         max: { field: monto_uf, value: 5000 }
+        approval: always  # toda linea de credito pasa por una persona
 
   - id: legal_02
     name: Agente Juridico Corporativo
