@@ -310,8 +310,8 @@ body{font-family:var(--font-main);color:var(--bone);-webkit-font-smoothing:antia
 .apr-card{display:none;align-items:center;gap:10px;justify-content:space-between;padding:10px 12px;background:#1b1d22;color:#fff;font-size:.82rem;font-weight:700}
 .apr-card.shown{display:flex;animation:bubbleIn .5s ease 1.9s both}
 .code-boxes{display:flex;gap:5px}.code-boxes i{width:20px;height:26px;border-radius:5px;background:#fff;opacity:.9}
-.apr-ok{display:none}[data-stage="6"] .apr-wait{display:none!important}[data-stage="6"] .apr-ok{display:inline!important}
-[data-stage="6"] .prow b.apr-ok{display:block!important}
+.apr-ok{display:none}[data-stage="6"] .apr-wait,[data-stage="7"] .apr-wait{display:none!important}[data-stage="6"] .apr-ok,[data-stage="7"] .apr-ok{display:inline!important}
+[data-stage="6"] .prow b.apr-ok,[data-stage="7"] .prow b.apr-ok{display:block!important}
 .notes{position:fixed;left:50%;transform:translateX(-50%);bottom:98px;z-index:25;max-width:min(820px,86vw);padding:12px 18px;border-radius:14px;background:rgba(10,12,18,.92);border:1px solid var(--glass-border);font-size:.95rem;line-height:1.4;display:none}
 .notes.on{display:block}
 @media (max-width:900px){.scene.sim{grid-template-columns:1fr}.win{height:300px}}
@@ -378,6 +378,17 @@ body{font-family:var(--font-main);color:var(--bone);-webkit-font-smoothing:antia
 @keyframes sheenMove{0%,55%{transform:translateX(0) skewX(-18deg)}100%{transform:translateX(480px) skewX(-18deg)}}
 .orbit{width:clamp(340px,30vw,520px);height:clamp(340px,30vw,520px)}
 .floor-shadow{width:clamp(200px,17vw,320px)}
+
+[data-stage="7"] .apr-card{display:none!important}
+.receipt{margin-top:10px;padding:16px 18px;border:2px solid #1F8A70;border-radius:12px;background:#fff;color:#12224A;font-family:ui-monospace,Menlo,monospace;font-size:clamp(.95rem,1.2vw,1.15rem);display:flex;flex-direction:column;gap:8px}
+.receipt .rc-h{display:flex;justify-content:space-between;align-items:baseline;font-weight:800;font-family:inherit}
+.receipt .rc-h i{font-style:normal;font-size:.8em;opacity:.6;font-weight:500}
+.receipt .rc-r{display:flex;justify-content:space-between;gap:12px}.receipt .rc-r span{opacity:.65}
+.receipt .rc-ok{margin-top:4px;padding:8px 12px;background:#E5F6EF;border-radius:8px;color:#0E6B53;font-weight:700;text-align:center}
+.gov{margin-top:22px;font-weight:900;font-size:clamp(1.8rem,3.2vw,3.2rem);line-height:1.2}
+@media (max-height:820px) and (min-width:901px){.gov{font-size:1.6rem;margin-top:12px}.receipt{font-size:.85rem;gap:5px;padding:10px 12px}}
+@media (max-height:820px) and (min-width:901px){.panel-rows{gap:6px}.prow{padding:7px 12px}.prow b{font-size:.8rem}[data-stage="7"] .prow.ok,[data-stage="6"] .prow.ok{display:none}}
+.receipt{display:none}[data-stage="7"] .receipt{display:flex}
 </style>
 </head>
 <body>
@@ -442,29 +453,31 @@ body{font-family:var(--font-main);color:var(--bone);-webkit-font-smoothing:antia
         <div class="why glass pop" style="--d:1.3s"><b>41 %</b><span>de los empleados evade el bloqueo: prohibir no funciona</span></div>
         <div class="why star glass pop" style="--d:1.5s"><b>15 oct 2027</b><span>la ley chilena de datos empieza a multar: hasta $1.456 millones</span></div>
       </div>
+      <p class="gov pop" style="--d:1.8s">La información debe ser <span class="accent">gobernable</span>.</p>
       <p class="source pop" style="--d:2s">Fuente: estudio de mercado del equipo (Cyberhaven, IBM, UpGuard, Ley 21.719)</p>
     </div>
   </section>
 
   <!-- ===================== SLIDE 3: LA IDEA ===================== -->
-  <section class="slide" aria-label="Slide 3: La idea" data-notes="La metáfora: en la aduana nadie pasa sin papeles. Tres promesas. Dato: Croma ofrece 493 herramientas, el agente ve 7.">
+  <section class="slide" aria-label="Slide 3: La idea" data-notes="La metáfora: en la aduana nadie pasa sin papeles. Tres resultados: permite, pide firma humana o bloquea; sin regla, bloquea. Autoridad delegada: una persona delega y el agente actúa dentro de ese permiso. Dato: Croma ofrece 493 herramientas, el agente ve 7.">
     <div class="scene center">
       <h2 class="h-lg depth-text" data-split>Ningún agente pasa <span class="accent">sin papeles</span></h2>
+      <p class="lead pop" style="--d:.8s;margin-left:auto;margin-right:auto">Una persona delega; el agente actúa solo dentro de ese permiso.</p>
       <div class="arrow-row pop" style="--d:1s">
         <div class="node glass">Tu agente de IA</div><span class="arrow">→</span>
         <div class="node glass core">ADUANA</div><span class="arrow">→</span>
         <div class="node glass">Tus datos y sistemas</div>
       </div>
       <div class="cards-3" style="margin-top:26px">
-        <div class="card glass pop" style="--d:1.5s"><span class="ic">🚪</span><h4>Solo entra lo permitido</h4><p>Lo que no está autorizado <b>no existe</b> para el agente. De 493 herramientas, ve 7.</p></div>
-        <div class="card glass pop" style="--d:1.7s"><span class="ic">✍️</span><h4>Lo importante lo firma una persona</h4><p>La IA propone, una persona decide. El agente espera de verdad.</p></div>
-        <div class="card glass pop" style="--d:1.9s"><span class="ic">🔒</span><h4>Todo queda probado</h4><p>Un registro firmado que ni nosotros podemos maquillar.</p></div>
+        <div class="card glass pop" style="--d:1.5s"><span class="ic">✅</span><h4>Permite lo autorizado</h4><p>Lo demás <b>no existe</b> para el agente: sin regla, se bloquea. De 493 herramientas, ve 7.</p></div>
+        <div class="card glass pop" style="--d:1.7s"><span class="ic">✍️</span><h4>Pide firma humana</h4><p>La IA propone, una persona decide. El agente espera de verdad.</p></div>
+        <div class="card glass pop" style="--d:1.9s"><span class="ic">⛔</span><h4>Bloquea lo riesgoso</h4><p>Y todo queda en un recibo firmado que ni nosotros podemos maquillar.</p></div>
       </div>
     </div>
   </section>
 
   <!-- ===================== SLIDE 4: SIMULACIÓN DE COMPUTADOR ===================== -->
-  <section class="slide" data-stages="6" data-stage="1" aria-label="Slide 4: La aduana en acción" data-notes="Avanzar con la flecha: cada paso es una conversación real con Claude. Verde: pasa. Rojo: bloqueado. Ámbar: una persona decide.">
+  <section class="slide" data-stages="7" data-stage="1" aria-label="Slide 4: La aduana en acción" data-notes="Avanzar con la flecha: cada paso es una conversación real con Claude. Verde: pasa. Rojo: bloqueado. Ámbar: una persona decide. Paso 7: el recibo firmado, verificable por un tercero.">
     <div class="scene sim">
       <div class="win glass-win">
         <div class="win-bar"><i class="d r"></i><i class="d y"></i><i class="d g"></i><span>Claude · agente fintech_01</span></div>
@@ -479,6 +492,7 @@ body{font-family:var(--font-main);color:var(--bone);-webkit-font-smoothing:antia
           <div class="tl a bad" data-step="4">✗ Bloqueado: supera el tope permitido</div>
           <div class="tl u" data-step="5"><span class="typed">Aprueba un crédito de 1.500 UF</span></div>
           <div class="tl a wait" data-step="5"><span class="apr-wait">⏸ Esperando a una persona…</span><span class="apr-ok">✓ Aprobado por una persona</span></div>
+        <div class="tl a" data-step="7">✓ Todo quedó en un recibo firmado</div>
         </div>
       </div>
       <div class="win glass-win side">
@@ -489,10 +503,11 @@ body{font-family:var(--font-main);color:var(--bone);-webkit-font-smoothing:antia
           <div class="prow no" data-step="3"><b>Bloqueado</b><span>Orden oculta detectada</span></div>
           <div class="prow no" data-step="4"><b>Bloqueado</b><span>Sobre el tope de 5.000 UF</span></div>
           <div class="prow ask" data-step="5"><b class="apr-wait">En pausa</b><b class="apr-ok">Aprobado</b><span class="apr-wait">Crédito 1.500 UF · una persona decide</span><span class="apr-ok">Firmado por el Jefe de Compliance</span></div>
+          <div class="receipt" data-step="7"><div class="rc-h"><b>Recibo de decisión</b><i>datos de la demo</i></div><div class="rc-r"><span>Agente</span><b>fintech_01</b></div><div class="rc-r"><span>Decisión</span><b>Aprobada por una persona</b></div><div class="rc-r"><span>Firma</span><b>Ed25519 · cadena íntegra</b></div><div class="rc-ok">Verificable por un tercero, sin nuestro servidor</div></div>
           <div class="apr-card" data-step="5"><span class="apr-wait">Código de aprobación</span><span class="apr-ok">Firma digital registrada</span><div class="code-boxes apr-wait"><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
         </div>
       </div>
-      <div class="sim-info" style="grid-column:1/-1;justify-content:center"><span class="sim-dots" aria-hidden="true"></span><span class="sim-count">Paso 1 de 6</span></div>
+      <div class="sim-info" style="grid-column:1/-1;justify-content:center"><span class="sim-dots" aria-hidden="true"></span><span class="sim-count">Paso 1 de 7</span></div>
     </div>
   </section>
 

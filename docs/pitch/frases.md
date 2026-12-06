@@ -21,3 +21,10 @@ El detector de órdenes ocultas y de secretos es por patrones: por eso hay varia
 - Portada: «Tus agentes de IA ya leen, escriben y deciden. ¿Quién los frena?» (respaldo: «Tu agente de IA ya puede mover dinero. ¿Quién lo frena?»).
 - Cierre: «Los agentes actúan. Nosotros decidimos hasta dónde.» + ADUANA + CONTROL (sin tarjetas de cifras).
 - Casos de gobernanza: sueldo de un jefe en un resumen · orden escondida que copia la base de clientes · borrar o filtrar sin rastro.
+
+## Ideas tomadas de los videos de referencia (rehechas con marca Aduana)
+- «Permite · Pide firma humana · Bloquea» y «sin regla, se bloquea» (slide La idea).
+- «Una persona delega; el agente actúa solo dentro de ese permiso.»
+- «La información debe ser gobernable.» (bajo las cifras de Por qué ahora).
+- Paso 7 de la simulación: recibo de decisión firmado, verificable por un tercero.
+- No se usa nada de la marca Praetore (nombre, logo, correo, web, GitHub).
