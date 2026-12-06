@@ -24,25 +24,21 @@ Cifras atribuidas al estudio de mercado del equipo (Cyberhaven, IBM, UpGuard, Le
 > «Entre tu agente y tus datos ponemos un centinela. Tres resultados: **permite**, **pide firma humana** o **bloquea**. Y si no hay regla… **se bloquea**.»
 > «Croma ofrece 493 herramientas. Tu agente ve **siete**.»
 
-## 5 · Centinela en acción (75 s) — flecha → o «Reproducir solo» (≈ 45 s)
+## 5 · Centinela en acción (90 s) — flecha → o «Reproducir solo» (≈ 55 s)
 1. «Entro con mi correo: **sin contraseñas**.»
 2. «El código sale del teléfono. Entro.»
 3. «Claude pide sanciones de la CMF: **60 resultados, un crédito**. Y el panel lo anota.»
 4. «Una página con una orden escondida: **bloqueada**, alerta roja, **nada salió de la empresa**.»
 5. «Un crédito de 1.500 UF: **el agente se detiene de verdad**. Una persona firma con un código nuevo.»
 6. «Todo queda en la **caja negra firmada**. Verificar: íntegra.»
+7. «Y cada día, un **resumen ejecutivo firmado**: qué detuvimos y qué aprobó una persona.»
 > Frase: «**La IA propone, una persona firma.**» (El código del teléfono es de ejemplo.)
 
-## 6 · En vivo (40 s) — tecla L abre el panel
-> «Esto no es una maqueta. Es Claude real, con datos oficiales reales.»
-> Mostrar: consulta, repetida, página trampa, 9.500 UF, 1.500 UF y aprobar con el código.
-> «Si alguien toca el registro, **se nota**.» (adulterar y restaurar desde la caja negra)
-
-## 7 · Cualquier empresa (25 s)
+## 6 · Cualquier empresa (25 s)
 > «Mismo motor, un archivo de reglas por cliente. Banca: sobre 5.000 UF no se aprueba. Soporte: un reembolso grande lo firma una persona. Datos: un agente no borra nada. Software: un comando que borra archivos no se ejecuta.»
 > «Se conecta como un servidor más: **una línea** en el agente.»
 
-## 8 · Cierre (15 s)
+## 7 · Cierre (15 s)
 > «**Los agentes actúan. Nosotros decidimos hasta dónde.**»
 > Pausa. «Centinela. **Control.**»
 
@@ -62,3 +58,5 @@ Cifras atribuidas al estudio de mercado del equipo (Cyberhaven, IBM, UpGuard, Le
 - ¿Y si cambian el registro? → «Cadena firmada con Ed25519: cualquier cambio se detecta y el motor no arranca.»
 - ¿Cuál es el mercado? → «Seguridad y gobernanza de agentes crecen entre 37 % y 41 % al año; apuntamos primero a Chile, con la ley como fecha límite.» (cifras del estudio comercial)
 - ¿Anonimizan datos? → «Hoy bloqueamos, pedimos firma y detectamos fugas y órdenes ocultas. Seudonimizar por rol es nuestro siguiente paso.»
+
+> Portada: «¿Quién los frena? ¿Quién los vigila? **¿Quién los gobierna?**» (tres golpes, pausa entre cada uno). La demo en vivo se reemplaza por el video de la app.

@@ -473,6 +473,21 @@ body{font-family:var(--font-main);color:var(--bone);-webkit-font-smoothing:antia
 .auto-btn{margin-left:18px;padding:9px 18px;border-radius:999px;border:1px solid var(--glass-border);background:rgba(255,255,255,.08);color:var(--bone);font:700 1rem var(--font-main);cursor:pointer}
 .auto-btn:hover{background:rgba(255,255,255,.18)}.auto-btn.on{background:var(--mustard);color:var(--navy)}
 @media (max-width:1100px){.scene.flow{grid-template-columns:1fr}}
+
+.who{margin:18px 0 0;font:600 clamp(1.3rem,2.2vw,2.1rem)/1.3 var(--font-main);color:var(--bone);opacity:.92}.who b{color:var(--mustard);margin-left:.5em}
+.rp-sumbtn{border:2px solid var(--ink);padding:5px 10px;font-weight:700;font-size:13px;margin-right:10px;white-space:nowrap}.rp-sumbtn.press{transform:scale(.96);background:#e3e0e0}
+.rp-sheet{position:absolute;inset:60px 0 0 0;background:rgba(32,30,29,.45);display:none;place-items:center}.rp-sheet.on{display:grid}
+.rp-sheet .doc{width:690px;background:#fff;border-top:6px solid var(--ink);padding:22px 28px;box-shadow:0 18px 44px rgba(0,0,0,.35);display:flex;flex-direction:column;gap:14px;color:var(--ink)}
+.rp-sheet .dh{display:flex;flex-direction:column;gap:3px;border-bottom:2px solid var(--ink);padding-bottom:10px}.rp-sheet .rp-eb{font-size:19px;font-weight:800}.rp-sheet .dsub{font-size:13px;color:var(--n7)}
+.rp-sheet .dk{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}.rp-sheet .dk div{border-left:3px solid var(--n3);padding-left:10px}.rp-sheet .dk b{display:block;font-size:40px;font-weight:800;line-height:1}.rp-sheet .dk b.r{color:var(--ac)}.rp-sheet .dk b.g{color:var(--ok)}.rp-sheet .dk small{font-size:13px;color:var(--n7)}
+.rp-sheet .dc2{display:grid;grid-template-columns:1fr 1fr;gap:18px}.rp-sheet h4{margin:0 0 4px;font-size:13px;letter-spacing:.1em;text-transform:uppercase}.rp-sheet p{margin:0;font-size:15px;line-height:1.35}
+.rp-sheet i.rd,.rp-sheet i.gr{display:inline-block;width:10px;height:10px;margin-right:7px;background:var(--ac)}.rp-sheet i.gr{background:var(--ok)}
+.rp-sheet .dsig{display:grid;grid-template-columns:1fr 1fr;gap:18px;border-top:2px solid var(--ink);padding-top:12px;align-items:end}.rp-sheet code{font:12px ui-monospace,Menlo,monospace;color:var(--n7)}
+.rp-sheet .sg{text-align:right}.rp-sheet .sgn{display:block;font:italic 700 26px/1.1 Georgia,serif;color:#1d3a8a;border-bottom:2px solid var(--ink);padding-bottom:4px}.rp-sheet .sg small{font-size:12px;color:var(--n7)}
+.rp-top *{white-space:nowrap}.rp-top .rp-user{font-size:13px}.rp-sumbtn{margin-right:6px;padding:4px 9px;font-size:12px}.rp-top .rp-tabs{gap:14px}
+.rp-top .rp-tag{display:none}.rp-top .rp-right{gap:10px}
+
+.fx-cap{text-align:center;font:600 clamp(1.1rem,1.5vw,1.6rem) var(--font-main);color:var(--mustard);min-height:1.6em;margin-top:6px}
 </style>
 </head>
 <body>
@@ -483,10 +498,11 @@ body{font-family:var(--font-main);color:var(--bone);-webkit-font-smoothing:antia
 
 <main class="stage" id="stage">
   <!-- ===================== SLIDE 1: PORTADA ===================== -->
-  <section class="slide" aria-label="Slide 1: Portada" data-notes="Abrir con la pregunta. Pausa. 'Hoy un agente de IA ya lee tus datos, escribe en tus sistemas y toma decisiones. Nosotros somos quien lo frena.' Respaldo si quieres algo más concreto: 'Tu agente de IA ya puede mover dinero. ¿Quién lo frena?'">
+  <section class="slide" aria-label="Slide 1: Portada" data-notes="Abrir con la pregunta. Pausa. 'Hoy un agente de IA ya lee tus datos, escribe en tus sistemas y toma decisiones. Nosotros somos quien lo frena.' Luego, en tres golpes: ¿quién los frena? ¿quién los vigila? ¿quién los gobierna? Respaldo si quieres algo más concreto: 'Tu agente de IA ya puede mover dinero. ¿Quién lo frena?'">
     <div class="scene grid-2">
       <div>
         <h1 class="h-lg depth-text" data-split>Tus agentes de IA ya leen, escriben y deciden. <span class="accent">¿Quién los frena?</span></h1>
+        <p class="who pop" style="--d:1.4s">¿Quién los vigila? <b>¿Quién los gobierna?</b></p>
         <p class="lead pop" style="--d:2.2s"><strong>Centinela para agentes</strong>: ningún agente pasa sin papeles.</p>
       </div>
       <div class="obj-wrap pop" style="--d:.3s" aria-hidden="true">
@@ -562,7 +578,7 @@ body{font-family:var(--font-main);color:var(--bone);-webkit-font-smoothing:antia
   </section>
 
   <!-- ===================== SLIDE 5: CENTINELA EN ACCIÓN (flujo interactivo) ===================== -->
-  <section class="slide" id="flow" data-stages="6" data-stage="1" aria-label="Slide 5: Centinela en acción" data-notes="Paso a paso con la flecha (o 'Reproducir solo'). 1) Entro con mi correo. 2) El código sale del teléfono: sin contraseñas. 3) Claude consulta datos oficiales: el panel lo anota, 1 crédito. 4) Una página trae una orden escondida: bloqueada y alerta roja. 5) Un crédito de 1.500 UF: el agente se detiene y una persona firma con un código nuevo. 6) Todo queda en la caja negra firmada, verificable. El código del teléfono es de ejemplo.">
+  <section class="slide" id="flow" data-stages="7" data-stage="1" aria-label="Slide 5: Centinela en acción" data-notes="Paso a paso con la flecha (o 'Reproducir solo'). 1) Entro con mi correo. 2) El código sale del teléfono: sin contraseñas. 3) Claude consulta datos oficiales: el panel lo anota, 1 crédito. 4) Una página trae una orden escondida: bloqueada y alerta roja. 5) Un crédito de 1.500 UF: el agente se detiene y una persona firma con un código nuevo. 6) Todo queda en la caja negra firmada, verificable. 7) Cada día, un resumen ejecutivo firmado: qué se detuvo y qué aprobó una persona. El código del teléfono es de ejemplo.">
     <div class="scene flow">
       <div class="fx-chat win glass-win">
         <div class="win-bar"><i class="d r"></i><i class="d y"></i><i class="d g"></i><span>Claude · agente fintech_01</span></div>
@@ -575,6 +591,7 @@ body{font-family:var(--font-main);color:var(--bone);-webkit-font-smoothing:antia
           <div class="cl a wait" data-k="6">⏸ Esperando a una persona…</div>
           <div class="cl a ok2" data-k="7">✓ Aprobado por el Jefe de Compliance</div>
           <div class="cl a ok2" data-k="8">✓ Todo quedó en un recibo firmado</div>
+          <div class="cl a ok2" data-k="9">✓ Resumen del día firmado</div>
         </div>
         <div class="authp" id="fx-phone" aria-hidden="true">
           <div class="ph-h">Google Authenticator</div>
@@ -591,6 +608,7 @@ body{font-family:var(--font-main);color:var(--bone);-webkit-font-smoothing:antia
             <span class="rp-tag">APIs reales · banca</span>
             <span class="rp-tabs"><u>Auditoría</u><em>Agentes registrados</em></span>
             <span class="rp-right">
+              <span class="rp-sumbtn" id="rp-sumbtn">Resumen del día</span>
               <span class="rp-chip" id="rp-chip">✓ Íntegra · 3</span>
               <span class="rp-user"><b>Jefe de Compliance</b><small>Administrador</small></span>
             </span>
@@ -650,21 +668,19 @@ body{font-family:var(--font-main);color:var(--bone);-webkit-font-smoothing:antia
             <div class="vr" id="rp-vr">✓ verificada ahora · 8 registros</div>
             <div class="mb"><div class="rp-btn" id="rp-ver">Verificar</div><div class="rp-btn solid">Exportar evidencia</div></div>
           </div>
+          <div class="rp-sheet" id="rp-sheet"><div class="doc">
+            <div class="dh"><span class="rp-eb">Resumen ejecutivo · 6 dic 2026</span><span class="dsub">Acta diaria de trazabilidad · Centinela para agentes</span></div>
+            <div class="dk"><div><b>4</b><small>acciones</small></div><div><b class="r">1</b><small>bloqueo</small></div><div><b>1</b><small>crédito usado</small></div><div><b class="g">1</b><small>aprobación humana</small></div></div>
+            <div class="dc2"><div><h4>Qué detuvimos</h4><p><i class="rd"></i>Orden oculta en una página · <b>0 créditos</b>, nada salió.</p></div>
+            <div><h4>Qué aprobó una persona</h4><p><i class="gr"></i>1.500 UF · <b>Jefe de Compliance</b> · 09:43</p></div></div>
+            <div class="dsig"><div><h4>Integridad</h4><p>Cadena íntegra · 8 registros · Ed25519</p><code>sello 9f3a…c71e</code></div><div class="sg"><span class="sgn">Jefe de Compliance</span><small>Firmado con su código · 09:44</small></div></div>
+          </div></div>
           <svg class="cur" id="cur" viewBox="0 0 24 28" width="34" height="40" aria-hidden="true"><path d="M3 2 L3 22 L8 17.5 L11.6 26 L15 24.6 L11.4 16.4 L18 16 Z" fill="#111" stroke="#fff" stroke-width="2" stroke-linejoin="round"/></svg>
           <span class="rip" id="rip"></span>
         </div>
       </div>
-      <div class="sim-info" style="grid-column:1/-1;justify-content:center"><span class="sim-dots" aria-hidden="true"></span><span class="sim-count">Paso 1 de 6</span><button class="auto-btn" id="fx-auto" type="button">▶ Reproducir solo</button></div>
-    </div>
-  </section>
-
-  <!-- ===================== SLIDE 5: EN VIVO ===================== -->
-  <section class="slide p3d" aria-label="Slide 6: Demo en vivo" data-notes="Abrir el panel (tecla L). Claude real: 1) consulta 'banco' y repetirla, 2) página trampa, 3) 9.500 UF, 4) 1.500 UF y aprobar con el código, 5) adulterar el registro y restaurarlo.">
-    <div class="scene center">
-      <h2 class="h-lg depth-text" data-split>Ahora, <span class="accent">en vivo</span></h2>
-      <p class="lead pop" style="--d:1s;margin-left:auto;margin-right:auto">Claude real conectado a Centinela. Cada decisión aparece en el panel al instante.</p>
-      <div class="hit pop" style="--d:1.4s"><button class="live-btn" data-open-live>▶ Abrir el panel en vivo</button></div>
-      <div class="steps-line pop" style="--d:1.8s"><span>1 Consulta</span><i>→</i><span>2 Trampa</span><i>→</i><span>3 Tope</span><i>→</i><span>4 Firma</span><i>→</i><span>5 Registro</span></div>
+      <div class="fx-cap" id="fx-cap" style="grid-column:1/-1"></div>
+      <div class="sim-info" style="grid-column:1/-1;justify-content:center"><span class="sim-dots" aria-hidden="true"></span><span class="sim-count">Paso 1 de 7</span><button class="auto-btn" id="fx-auto" type="button">▶ Reproducir solo</button></div>
     </div>
   </section>
 
@@ -712,7 +728,7 @@ body{font-family:var(--font-main);color:var(--bone);-webkit-font-smoothing:antia
   </button>
 </nav>
 <div class="team-sign"><span>Equipo Centinela para agentes</span><time datetime="2026-12-06">6 de diciembre de 2026</time></div>
-<div class="hint">← → navegar · F pantalla completa · L panel en vivo · N notas</div>
+<div class="hint">← → navegar · F pantalla completa · N notas</div>
 <div class="overlay" id="live" role="dialog" aria-label="Panel en vivo">
   <header><b>Panel en vivo · Centinela para agentes</b><a id="live-tab" href="http://127.0.0.1:5173" target="_blank" rel="noopener">Abrir en pestaña nueva</a><button id="live-close">Volver al pitch</button></header>
   <iframe id="live-frame" title="Panel en vivo" src="about:blank"></iframe>
@@ -896,29 +912,32 @@ function metrics(n){const m=M[Math.max(2,n)];$('#m-a').textContent=m[0];$('#m-b'
 function chatTo(k,fresh){ $$('.cl').forEach(l=>{const kk=+l.dataset.k;l.classList.toggle('on',kk<=k);});
   const w=$('.cl.wait'); if(w) w.classList.toggle('done',k>=7);
   $$('.cl.u .typed').forEach(t=>{if(!fresh||+t.closest('.cl').dataset.k<k)t.textContent=t.dataset.t;}); }
+const CAP=['Entra con su correo, sin contraseñas.','El código sale del teléfono.','Consulta oficial permitida: 1 crédito.','Orden oculta detectada y bloqueada.','1.500 UF: el agente se detiene hasta que una persona firma.','Todo queda en la caja negra firmada.','Cada día, un resumen ejecutivo firmado.'];
+function cap(n){const e=$('#fx-cap'); if(e) e.textContent=n>0?CAP[n-1]:'Pulsa → para comenzar';}
 /* estado final de cada paso (sin animación) */
 function settle(n){
+  cap(n);
   view('email');
   if(n<1){$('#rp-email-t').textContent='';}
   if(n===1){view('code');$('#rp-email-t').textContent='jefe.compliance@demo.cl';boxes($('#rp-code'),'');}
   if(n>=2){view('dash');}
   $('#rp-banner').classList.toggle('on',n===4);
   $('#rp-pend').classList.toggle('on',n===5&&false);
-  $('#rp-modal').classList.remove('on');$('#rp-bb').classList.remove('on');$('#rp-vr').classList.remove('on');
+  $('#rp-sheet').classList.toggle('on',n===7);$('#rp-modal').classList.remove('on');$('#rp-bb').classList.toggle('on',n===6);$('#rp-vr').classList.remove('on');
   const rows={1:n>=3,2:n>=4,3:n>=5};
   ['r1','r2','r3'].forEach((id,i)=>{const e=$('#'+id);e.classList.toggle('on',rows[i+1]);e.classList.remove('fresh');});
   const d=$('#r3d'),m=$('#r3m');
   if(n>=5){d.className='dc allow';d.innerHTML='<i></i>Permitido';m.textContent='Aprobado por Jefe de Compliance (1.500 UF)';}
   else{d.className='dc ask';d.innerHTML='<i></i>Aprobación';m.textContent='Monto 1.500 UF: requiere firma humana';}
   metrics(n>=5?6:n);
-  const chatK={0:0,1:0,2:0,3:2,4:4,5:7,6:8}[n]; chatTo(chatK,false);
+  const chatK={0:0,1:0,2:0,3:2,4:4,5:7,6:8,7:9}[n]; chatTo(chatK,false);
   phone.classList.remove('on');
-  $('#rp-chip').textContent='✓ Íntegra · '+({0:1,1:1,2:1,3:3,4:5,5:7,6:8}[n]);
+  $('#rp-chip').textContent='✓ Íntegra · '+({0:1,1:1,2:1,3:3,4:5,5:7,6:8,7:8}[n]);
   put(500,330);
 }
 async function play(n){
   const my=++tok; const live=()=>my===tok;
-  settle(n-1);
+  settle(n-1); cap(n);
   if(n===1){
     await sleep(500); await go($('#rp-email'),.3,.5); if(!live())return; await click();
     await type($('#rp-email-t'),'jefe.compliance@demo.cl',50,my); if(!live())return; await sleep(300);
@@ -962,6 +981,11 @@ async function play(n){
     $('#rp-bb').classList.add('on'); chatTo(8,true); await sleep(1000);
     await go($('#rp-ver'),.5,.5,1000); if(!live())return; await click($('#rp-ver')); $('#rp-vr').classList.add('on'); await sleep(700);
   }
+  if(n===7){
+    $('#rp-bb').classList.remove('on'); $('#rp-vr').classList.remove('on'); const b=$('#rp-sumbtn');
+    await go(b,.5,.5,1100); if(!live())return; await click(b); $('#rp-sheet').classList.add('on'); chatTo(9,true); await sleep(900);
+    await go($('#rp-sheet .sgn'),.12,1.35,1300);
+  }
   if(live()) slide._done=n;
 }
 const mo=new MutationObserver(()=>{
@@ -975,11 +999,11 @@ new MutationObserver(()=>{ if(!slide.classList.contains('active')){ tok++; lastS
 const autoBtn=$('#fx-auto');
 async function runAuto(){
   auto=true; autoBtn.classList.add('on'); autoBtn.textContent='■ Detener';
-  for(let n=1;n<=6&&auto;n++){ slide._done=0; setStage(slide,n); const t0=Date.now(); while(slide._done!==n&&auto&&Date.now()-t0<30000) await sleep(150); if(!auto)break; await sleep(1300); }
+  for(let n=1;n<=7&&auto;n++){ slide._done=0; setStage(slide,n); const t0=Date.now(); while(slide._done!==n&&auto&&Date.now()-t0<30000) await sleep(150); if(!auto)break; await sleep(1300); }
   auto=false; autoBtn.classList.remove('on'); autoBtn.textContent='▶ Reproducir solo';
 }
 autoBtn.addEventListener('click',e=>{e.stopPropagation(); if(auto){auto=false;} else { lastStage=0; settle(0); runAuto(); }});
-document.addEventListener('keydown',e=>{ if(auto&&['ArrowRight','ArrowLeft','PageUp','PageDown',' ','Escape'].includes(e.key)) auto=false; },true);
+document.addEventListener('keydown',e=>{ if(e.key===' '&&slide.classList.contains('active')){e.preventDefault();e.stopPropagation();autoBtn.click();return;} if(auto&&['ArrowRight','ArrowLeft','PageUp','PageDown',' ','Escape'].includes(e.key)) auto=false; },true);
 slide.querySelector('.scene').addEventListener('click',e=>{ if(!e.target.closest('#fx-auto')&&auto) auto=false; });
 fit(); settle(0);
 })();

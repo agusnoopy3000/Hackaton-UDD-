@@ -32,3 +32,5 @@ El detector de órdenes ocultas y de secretos es por patrones: por eso hay varia
 ## Marca (v4)
 - Producto: **Centinela** (motor interno: Guardia). Logo: escudo con ojo y barrera.
 - Slide 5: flujo interactivo con réplica del panel (login → código → consulta → orden oculta → firma → caja negra).
+- Portada: «¿Quién los frena? ¿Quién los vigila? ¿Quién los gobierna?»
+- Resumen diario: «Cada día, un acta firmada de lo que hicieron tus agentes.»
