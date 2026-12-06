@@ -31,7 +31,7 @@ Cifras atribuidas al estudio de mercado del equipo (Cyberhaven, IBM, UpGuard, Le
 4. «Una página con una orden escondida: **bloqueada**, alerta roja, **nada salió de la empresa**.»
 5. «Un crédito de 1.500 UF: **el agente se detiene de verdad**. Una persona firma con un código nuevo.»
 6. «Todo queda en la **caja negra firmada**. Verificar: íntegra.»
-7. «Y cada día, un **resumen ejecutivo firmado**: qué detuvimos y qué aprobó una persona.»
+7. «Y cada día, un **reporte ejecutivo firmado** de dos páginas: qué se permitió, qué se detuvo, qué aprobó una persona y cómo verificarlo.»
 > Frase: «**La IA propone, una persona firma.**» (El código del teléfono es de ejemplo.)
 
 ## 6 · Cualquier empresa (25 s)
