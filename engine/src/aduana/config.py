@@ -4,7 +4,12 @@ import os
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from dotenv import load_dotenv
+
 ENGINE_ROOT = Path(__file__).resolve().parents[2]
+
+# Carga engine/.env (ignorado por git). Las variables ya exportadas en la terminal tienen prioridad.
+load_dotenv(ENGINE_ROOT / ".env", override=False)
 
 
 @dataclass
