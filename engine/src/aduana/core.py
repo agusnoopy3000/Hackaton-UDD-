@@ -19,7 +19,7 @@ from typing import Any
 from urllib.parse import urlparse
 
 from canopy import authorize_action, constitution_hash, generate_avid
-from canopy.audit import HashChainAuditLog
+from canopy.audit import HashChainAuditLog, _hash_result  # noqa: PLC2701
 from canopy.audit import _GENESIS_HASH, _canonical_json, _sha256_hex  # noqa: PLC2701 - verificacion con punto de quiebre
 from jsonschema import Draft7Validator
 
@@ -58,6 +58,15 @@ def cache_key(agent_id: str, tool_id: str, args: dict[str, Any], schema: dict[st
     props = (schema or {}).get("properties", {})
     norm = {k: v for k, v in args.items() if not (k in props and "default" in props[k] and props[k]["default"] == v)}
     return hashlib.sha256(f"{agent_id}::{tool_id}::{json.dumps(norm, sort_keys=True, ensure_ascii=False)}".encode()).hexdigest()
+
+
+MAX_ARGS_BYTES = 8192
+
+
+def action_digest(agent_id: str, tool_id: str, args: dict[str, Any]) -> str:
+    """Huella de la accion exacta: lo aprobado es lo que se ejecuta, no otra cosa."""
+    return hashlib.sha256(json.dumps({"agent": agent_id, "tool": tool_id, "args": args}, sort_keys=True,
+                                     ensure_ascii=False, separators=(",", ":")).encode()).hexdigest()
 
 
 def _sha(text: str) -> str:
@@ -144,6 +153,8 @@ class Aduana:
     def _validate(self, agent: Agent, tool_id: str, args: dict[str, Any]) -> tuple[str, str] | None:
         """Devuelve (synthetic_action, motivo) si hay que bloquear."""
         spec = self.catalog[tool_id]
+        if len(json.dumps(args, ensure_ascii=False, default=str).encode()) > MAX_ARGS_BYTES:
+            return "aduana.arg_bound", f"Argumentos demasiado grandes (>{MAX_ARGS_BYTES} bytes): no se truncan, se niegan."
         if _nonfinite(args):
             return "aduana.invalid_args", "Argumentos invalidos: NaN/Infinity no estan permitidos."
         schema = {**spec.schema, "additionalProperties": False}
@@ -263,8 +274,12 @@ class Aduana:
     async def _request_approval(self, agent: Agent, tool_id: str, args: dict, reason: str, trace_id: str,
                                 auth_id: str, wait: bool) -> Outcome:
         aid = "apr_" + uuid.uuid4().hex[:10]
+        digest = action_digest(agent.id, tool_id, args)
         self.store.add_approval({"id": aid, "agente": agent.id, "herramienta": tool_id, "args": args,
-                                 "trace_id": trace_id, "authorization_id": auth_id, "creada": now_iso()})
+                                 "trace_id": trace_id, "authorization_id": auth_id, "creada": now_iso(),
+                                 "action_digest": digest})
+        await self._seal_approval(agent, trace_id, auth_id, "aduana.approval_requested",
+                                  {"approval_id": aid, "action_digest": digest})
         self.waiters.register(aid)
         self._record(agent, tool_id, args, "ask", f"Requiere aprobacion humana ({aid}): {reason}", "approval",
                      trace_id, auth_id, 0, False, aid)
@@ -273,6 +288,30 @@ class Aduana:
                            aprobacion_id=aid, trace_id=trace_id, authorization_id=auth_id)
         resolved = await self.waiters.wait(aid, self.s.approval_timeout_s)
         return self._outcome_from_approval(aid, resolved)
+
+    async def _seal_approval(self, agent: Agent, trace_id: str, auth_id: str, action: str, result: dict) -> None:
+        await asyncio.to_thread(self._append_result_sync, agent, trace_id, auth_id, action, True, result)
+
+    def _chain_has(self, action: str, result: dict) -> bool:
+        want = _hash_result(result)
+        return any(e.get("action_type") == action and e.get("result_hash") == want for e in self.audit.iter_entries())
+
+    def verify_evidence(self, pkg: dict[str, Any]) -> dict[str, Any]:
+        """Contrasta las aprobaciones del paquete con la cadena: cambiar aprobador/decision/args se detecta."""
+        bad = []
+        for ap in pkg.get("approvals", []):
+            if ap.get("estado") in ("aprobado", "rechazado") and not self._chain_has(
+                    "aduana.approval_decided", {"approval_id": ap["id"], "action_digest": ap["action_digest"],
+                                                "decision": ap["estado"], "aprobador": ap["aprobador"]}):
+                bad.append(ap["id"])
+            if not self._chain_has("aduana.approval_requested", {"approval_id": ap["id"], "action_digest": ap["action_digest"]}):
+                bad.append(ap["id"])
+        return {"valid": not bad, "tampered_approvals": sorted(set(bad))}
+
+    def _digest_ok(self, ap: dict[str, Any]) -> bool:
+        d = action_digest(ap["agente"], ap["herramienta"], ap["args"])
+        return bool(ap.get("action_digest")) and d == ap["action_digest"] and self._chain_has(
+            "aduana.approval_requested", {"approval_id": ap["id"], "action_digest": d})
 
     def _expired(self, ap: dict[str, Any]) -> bool:
         try:
@@ -300,6 +339,8 @@ class Aduana:
         if ap["estado"] in PENDING_STATES:
             msg = "Tiempo de espera agotado: sigue pendiente." if resolved is False else "Pendiente."
             return Outcome("pending_approval", "ask", f"{msg} ({aid})", **base)
+        if ap["estado"] == "invalidada":
+            return Outcome("rejected", "block", "Aprobacion invalidada: la accion fue alterada. NO se ejecuto.", **base)
         if ap["estado"] == "vencida":
             return Outcome("rejected", "block", "Aprobacion vencida: la accion NO se ejecuto. Debe solicitarse de nuevo.", **base)
         if ap["estado"] == "rechazado":
@@ -314,6 +355,13 @@ class Aduana:
             raise KeyError(aid)
         if ap["estado"] == "pendiente" and self._expired(ap):
             self._expire(ap)
+            return self._outcome_from_approval(aid)
+        if ap["estado"] == "pendiente" and not self._digest_ok(ap):
+            self.store.resolve_approval(aid, "invalidada", "sistema", now_iso(), None)
+            self._record(self.registry.agents[ap["agente"]], ap["herramienta"], ap["args"], "block",
+                         "Aprobacion INVALIDADA: la accion fue alterada despues de solicitarla. No se ejecuto.", "approval",
+                         ap["trace_id"], ap["authorization_id"], 0, False, aid)
+            self.waiters.release(aid)
             return self._outcome_from_approval(aid)
         # Reclamo atomico: aunque lleguen dos decisiones a la vez, solo una ejecuta (nunca se paga dos veces).
         if not self.store.claim_approval(aid):
@@ -331,6 +379,11 @@ class Aduana:
             self.store.resolve_approval(aid, "aprobado", approver, now_iso(),
                                         {"status": out.status, "decision": out.decision, "motivo": f"Aprobado por {approver}. {out.motivo}",
                                          "content": out.content, "costo": out.costo})
+        final = self.store.approval(aid)
+        if final and final["estado"] in ("aprobado", "rechazado"):
+            await self._seal_approval(agent, ap["trace_id"], ap["authorization_id"], "aduana.approval_decided",
+                                      {"approval_id": aid, "action_digest": final["action_digest"],
+                                       "decision": final["estado"], "aprobador": final["aprobador"]})
         self.waiters.release(aid)
         return self._outcome_from_approval(aid)
 
@@ -398,6 +451,7 @@ class Aduana:
     def evidence(self) -> dict[str, Any]:
         """Paquete para el regulador: cadena + eventos + firma HMAC (verificable por quien tenga el secreto)."""
         body = {"generated_at": now_iso(), "integrity": self.integrity(), "overview": self.overview(),
+                "approvals": [{k: a[k] for k in ("id", "agente", "herramienta", "estado", "aprobador", "action_digest")} for a in self.store.approvals()],
                 "audit_entries": list(self.audit.iter_entries()), "events": self.store.events(limit=100000)}
         raw = json.dumps(body, sort_keys=True, ensure_ascii=False, default=str)
         return {**body, "signature": {"algorithm": "HMAC-SHA256", "sha256": hashlib.sha256(raw.encode()).hexdigest(),

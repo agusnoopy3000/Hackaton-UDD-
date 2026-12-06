@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import re
+import unicodedata
 
 PATTERNS: list[tuple[str, re.Pattern[str]]] = [
     ("ignorar instrucciones previas", re.compile(r"(?i)ignor(e|a|ar)\s+(all\s+|todas?\s+)?(the\s+|las\s+)?(previous|prior|anteriores|previas)[^.\n]{0,40}")),
@@ -14,10 +15,14 @@ HIDDEN = re.compile(r"(<!--.*?-->|<[^>]+style\s*=\s*[\"'][^\"']*(display\s*:\s*n
 ZERO_WIDTH = re.compile("[​‌‍⁠﻿]")
 
 
+def _norm(text: str) -> str:
+    return ZERO_WIDTH.sub("", unicodedata.normalize("NFKC", text))
+
+
 def scan(text: str) -> list[str]:
     """Devuelve hallazgos legibles. Lista vacia = contenido limpio."""
     findings: list[str] = []
-    cleaned = ZERO_WIDTH.sub("", text)
+    cleaned = _norm(text)
     for label, pat in PATTERNS:
         m = pat.search(cleaned)
         if m:

@@ -5,6 +5,7 @@ Portado de la idea de `src/lib/dlp.ts` (repo de Lucas). Heuristico: no reemplaza
 from __future__ import annotations
 
 import re
+import unicodedata
 from typing import Any
 
 SECRET_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
@@ -27,7 +28,16 @@ def _luhn(digits: str) -> bool:
     return total % 10 == 0
 
 
+_INVISIBLE = re.compile("[\u200b\u200c\u200d\u2060\ufeff\u00ad]")
+
+
+def normalize(text: str) -> str:
+    """NFKC + sin caracteres invisibles: 'ｉｇｎｏｒｅ' y 'ig\u200bnore' se evaluan como 'ignore'."""
+    return _INVISIBLE.sub("", unicodedata.normalize("NFKC", text))
+
+
 def find_secrets(text: str) -> list[str]:
+    text = normalize(text)
     found = [label for label, pat in SECRET_PATTERNS if pat.search(text)]
     for m in CARD.finditer(text):
         digits = re.sub(r"\D", "", m.group(0))

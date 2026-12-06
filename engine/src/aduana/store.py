@@ -22,7 +22,7 @@ CREATE TABLE IF NOT EXISTS cache (key TEXT PRIMARY KEY, value TEXT, expires REAL
 CREATE TABLE IF NOT EXISTS presupuesto (agente TEXT PRIMARY KEY, tope INTEGER, gastados INTEGER DEFAULT 0, ahorrados INTEGER DEFAULT 0);
 CREATE TABLE IF NOT EXISTS aprobaciones (
   id TEXT PRIMARY KEY, agente TEXT, herramienta TEXT, args TEXT, trace_id TEXT, authorization_id TEXT,
-  estado TEXT, aprobador TEXT, creada TEXT, resuelta TEXT, resultado TEXT);
+  estado TEXT, aprobador TEXT, creada TEXT, resuelta TEXT, resultado TEXT, action_digest TEXT);
 CREATE TABLE IF NOT EXISTS revocados (agente TEXT PRIMARY KEY);
 """
 
@@ -34,6 +34,10 @@ class Store:
         self._lock = threading.RLock()
         with self._lock:
             self._db.executescript(SCHEMA)
+            cols = {r[1] for r in self._db.execute("PRAGMA table_info(aprobaciones)")}
+            if "action_digest" not in cols:  # migracion de bases creadas antes
+                self._db.execute("ALTER TABLE aprobaciones ADD COLUMN action_digest TEXT")
+                self._db.commit()
 
     def _q(self, sql: str, params: tuple = ()) -> list[sqlite3.Row]:
         with self._lock:
@@ -116,9 +120,9 @@ class Store:
 
     # --- aprobaciones ---
     def add_approval(self, row: dict[str, Any]) -> None:
-        self._q("INSERT INTO aprobaciones (id,agente,herramienta,args,trace_id,authorization_id,estado,creada) VALUES (?,?,?,?,?,?,?,?)",
+        self._q("INSERT INTO aprobaciones (id,agente,herramienta,args,trace_id,authorization_id,estado,creada,action_digest) VALUES (?,?,?,?,?,?,?,?,?)",
                 (row["id"], row["agente"], row["herramienta"], json.dumps(row["args"], ensure_ascii=False),
-                 row["trace_id"], row["authorization_id"], "pendiente", row["creada"]))
+                 row["trace_id"], row["authorization_id"], "pendiente", row["creada"], row.get("action_digest", "")))
 
     def approval(self, id: str) -> dict[str, Any] | None:
         r = self._q("SELECT * FROM aprobaciones WHERE id=?", (id,))
