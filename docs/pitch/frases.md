@@ -1,6 +1,6 @@
 # Frases clave del pitch (sin tecnicismos)
 
-- **Abrir:** «Tu agente de IA ya puede mover dinero. ¿Quién lo frena?»
+- **Abrir:** «Tus agentes de IA ya leen, escriben y deciden. ¿Quién los vigila? ¿Quién los gobierna?»
 - **La idea:** «Ningún agente pasa sin papeles.»
 - **Mínimo permiso:** «Lo que no está permitido, no existe para el agente. De 493 herramientas, ve 7.»
 - **Humano en el centro:** «La IA propone, una persona firma.»
@@ -18,7 +18,7 @@ El detector de órdenes ocultas y de secretos es por patrones: por eso hay varia
 `→`/`←` avanzan · `F` pantalla completa · `L` abre el panel en vivo · `N` muestra la nota del presentador.
 
 ## Portada y cierre (v3)
-- Portada: «Tus agentes de IA ya leen, escriben y deciden. ¿Quién los frena?» (respaldo: «Tu agente de IA ya puede mover dinero. ¿Quién lo frena?»).
+- Portada: «Tus agentes de IA ya leen, escriben y deciden. ¿Quién los vigila? ¿Quién los gobierna?»
 - Cierre: «Los agentes actúan. Nosotros decidimos hasta dónde.» + ADUANA + CONTROL (sin tarjetas de cifras).
 - Casos de gobernanza: sueldo de un jefe en un resumen · orden escondida que copia la base de clientes · borrar o filtrar sin rastro.
 
@@ -32,5 +32,5 @@ El detector de órdenes ocultas y de secretos es por patrones: por eso hay varia
 ## Marca (v4)
 - Producto: **Centinela** (motor interno: Guardia). Logo: escudo con ojo y barrera.
 - Slide 5: flujo interactivo con réplica del panel (login → código → consulta → orden oculta → firma → caja negra).
-- Portada: «¿Quién los frena? ¿Quién los vigila? ¿Quién los gobierna?»
+- Portada: «¿Quién los vigila? ¿Quién los gobierna?»
 - Resumen diario: «Cada día, un acta firmada de lo que hicieron tus agentes.»

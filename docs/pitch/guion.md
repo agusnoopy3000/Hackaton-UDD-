@@ -3,7 +3,7 @@
 Cifras atribuidas al estudio de mercado del equipo (Cyberhaven, IBM, UpGuard, Ley 21.719). Medidas propias: 7 de 493 herramientas, 1 crédito por consulta, tope 5.000 UF, 166 pruebas.
 
 ## 1 · Portada (15 s)
-> «Tus agentes de IA ya **leen, escriben y deciden**. Pausa. ¿Quién los frena?»
+> «Tus agentes de IA ya **leen, escriben y deciden**. Pausa. ¿Quién los vigila? ¿Quién los gobierna?»
 > «Nosotros: **Centinela para agentes**. Ningún agente pasa sin papeles.»
 
 ## 2 · Problema (35 s) — una frase por flecha
@@ -59,4 +59,4 @@ Cifras atribuidas al estudio de mercado del equipo (Cyberhaven, IBM, UpGuard, Le
 - ¿Cuál es el mercado? → «Seguridad y gobernanza de agentes crecen entre 37 % y 41 % al año; apuntamos primero a Chile, con la ley como fecha límite.» (cifras del estudio comercial)
 - ¿Anonimizan datos? → «Hoy bloqueamos, pedimos firma y detectamos fugas y órdenes ocultas. Seudonimizar por rol es nuestro siguiente paso.»
 
-> Portada: «¿Quién los frena? ¿Quién los vigila? **¿Quién los gobierna?**» (tres golpes, pausa entre cada uno). La demo en vivo se reemplaza por el video de la app.
+> Portada: «¿Quién los vigila? **¿Quién los gobierna?**» (tres golpes, pausa entre cada uno). La demo en vivo se reemplaza por el video de la app.
