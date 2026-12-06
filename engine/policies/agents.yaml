@@ -8,6 +8,8 @@ agents:
     budget: 120
     allow:
       - croma.cmf_sanctions_search
+      - croma.cmf_sanction
+      - croma.cmf_regulations_search
       - croma.leychile_norms_search
       - tool: web.fetch_page
         # Lista blanca de dominios: evita usar la URL como canal de exfiltracion.
@@ -22,6 +24,7 @@ agents:
     allow:
       - croma.leychile_norms_search
       - croma.pjud_supreme_court_rulings_search
+      - croma.contraloria_cl_dictamenes_search
 
   - id: externo_15
     name: Agente Externo Consultora
